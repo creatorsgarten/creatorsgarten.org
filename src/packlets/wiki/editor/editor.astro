@@ -50,6 +50,8 @@ const gitHubUrl = `https://github.com/creatorsgarten/wiki/blob/main/wiki/${pageR
         client:load
         editable={editable.granted}
         defaultValue={file?.content}
+        pageRef={pageRef}
+        revision={file?.revision}
       />
       <div class="mt-2">
         <button
