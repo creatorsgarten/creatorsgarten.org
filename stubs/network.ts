@@ -2,6 +2,7 @@
  * Keeps the stubbed site on this machine: `fetch` goes to the stubs, and every
  * other outside connection is refused with an error that says what was called.
  */
+import { registerHooks } from 'node:module'
 import net from 'node:net'
 import type { Handler } from './services.ts'
 
@@ -23,6 +24,21 @@ export function isolateNetwork(services: Record<string, Handler>) {
     }
     return handler(request, url)
   }
+
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (
+        specifier === 'undici' &&
+        context.parentURL?.includes('/@urami/core/')
+      ) {
+        return {
+          url: new URL('./undici.ts', import.meta.url).href,
+          shortCircuit: true,
+        }
+      }
+      return nextResolve(specifier, context)
+    },
+  })
 
   // Libraries that do not use `fetch`, such as Sentry's, end up here.
   const realConnect = net.Socket.prototype.connect
