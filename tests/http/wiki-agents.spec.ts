@@ -213,7 +213,10 @@ test('likely mistakes give warnings, but are saved', async ({ request }) => {
   expect(again.output).not.toContain('NoSuchPage, which')
 
   const broken = agent.edit(pageRef, 'page.content = "{% if %}"')
-  expect(broken.output).toContain('※ The page cannot be shown now')
+  expect(broken.output).toContain(
+    '※ The page cannot be shown now: invalid value expression'
+  )
+  expect(broken.output).not.toContain('    at ')
   expect(agent.cli('undo', undoCommand(broken.output)).ok).toBe(true)
   expect((await request.get(`/wiki/${pageRef}`)).status()).toBe(200)
 })

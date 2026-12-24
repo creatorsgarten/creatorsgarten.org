@@ -143,7 +143,9 @@ function toApiError(error: unknown) {
 async function getWarnings(pageRef: string, linksBefore: Set<string>) {
   const page = await contentsgarten().view.query({ pageRef, render: true })
   if (page.status === 500) {
-    return [`The page cannot be shown now. ${page.content}`]
+    // The content is the error in a code block. Leave out the stack trace.
+    const reason = page.content.match(/```\n(.*)/)?.[1] ?? page.content
+    return [`The page cannot be shown now: ${reason}`]
   }
   if (page.status !== 200) return []
 
