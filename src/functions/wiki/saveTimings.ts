@@ -17,6 +17,21 @@ export function readServerTimings(perf: string[] = []): Timing[] {
   })
 }
 
+/** Adds how long a request took, and each step that the wiki server reports. */
+export async function timeRequest<T extends { perf?: string[] }>(
+  timings: Timing[],
+  name: string,
+  request: Promise<T>
+): Promise<T> {
+  const start = performance.now()
+  const result = await request
+  timings.push({ name, ms: performance.now() - start })
+  for (const step of readServerTimings(result.perf)) {
+    timings.push({ name: `${name}: ${step.name}`, ms: step.ms })
+  }
+  return result
+}
+
 /** Shows up in the Timing tab of a request in the browser's developer tools. */
 export function toServerTimingHeader(timings: Timing[]) {
   return timings

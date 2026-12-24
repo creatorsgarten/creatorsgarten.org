@@ -1,6 +1,7 @@
 /** The wiki, as agents see it. */
 import { contentsgarten, ContentsgartenError } from '$constants/contentsgarten'
 import { parseFrontMatter } from '$functions/parseFrontMatter'
+import { timeRequest, type Timing } from '$functions/wiki/saveTimings'
 import { saveWikiPage } from '$functions/wiki/saveWikiPage'
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
@@ -90,14 +91,15 @@ export async function savePage(
   const wiki = contentsgarten(idToken)
   const { pageRef } = input
 
-  const before = await wiki.view.query({
-    pageRef,
-    revalidate: true,
-    render: true,
-  })
+  const timings: Timing[] = []
+  const before = await timeRequest(
+    timings,
+    'read',
+    wiki.view.query({ pageRef, revalidate: true, render: true })
+  )
   if (before.file?.revision !== input.oldRevision) throw changedMeanwhile()
 
-  const { revision } = await saveWikiPage(wiki, {
+  const saved = await saveWikiPage(wiki, {
     pageRef,
     newContent: input.content,
     oldRevision: input.oldRevision,
@@ -106,16 +108,23 @@ export async function savePage(
   }).catch(error => {
     throw toApiError(error)
   })
+  timings.push(...saved.timings)
 
   // The page is saved. From here on, nothing may make this look like a failure.
   const warnings = await getWarnings(
     pageRef,
-    findPageLinks(before.rendered?.html)
+    findPageLinks(before.rendered?.html),
+    timings
   ).catch(error => {
     console.error('Unable to check the saved page:', error)
     return ['The page is saved, but checking it for mistakes failed.']
   })
-  return { revision: revision ?? null, warnings }
+  return {
+    revision: saved.revision ?? null,
+    warnings,
+    /** How long the steps took, in milliseconds. `a: b` is a part of `a`. */
+    timings,
+  }
 }
 
 const changedMeanwhile = () =>
@@ -139,8 +148,16 @@ function toApiError(error: unknown) {
 }
 
 /** Finds likely mistakes. They never stop a save, because undoing is easy. */
-async function getWarnings(pageRef: string, linksBefore: Set<string>) {
-  const page = await contentsgarten().view.query({ pageRef, render: true })
+async function getWarnings(
+  pageRef: string,
+  linksBefore: Set<string>,
+  timings: Timing[]
+) {
+  const page = await timeRequest(
+    timings,
+    'first view',
+    contentsgarten().view.query({ pageRef, render: true })
+  )
   if (page.status === 500) {
     // The content is the error in a code block. Leave out the stack trace.
     const reason = page.content.match(/```\n(.*)/)?.[1] ?? page.content

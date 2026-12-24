@@ -1,6 +1,6 @@
 import type { contentsgarten } from '$constants/contentsgarten'
 import { purgeFileSystem } from '../fileSystem'
-import { noteSave, readServerTimings, type Timing } from './saveTimings'
+import { noteSave, timeRequest, type Timing } from './saveTimings'
 
 type Wiki = ReturnType<typeof contentsgarten>
 
@@ -13,21 +13,16 @@ export async function saveWikiPage(
   input: Parameters<Wiki['save']['mutate']>[0]
 ) {
   const { pageRef } = input
+  const timings: Timing[] = []
+  const { revision } = await timeRequest(
+    timings,
+    'save',
+    wiki.save.mutate(input)
+  )
   const start = performance.now()
-  const { revision, perf } = await wiki.save.mutate(input)
-  const saved = performance.now()
   await purgeFileSystem(['wiki', pageRef])
-  const purged = performance.now()
+  timings.push({ name: 'clear site cache', ms: performance.now() - start })
 
-  const timings: Timing[] = [
-    { name: 'total', ms: purged - start },
-    { name: 'wiki server, with network', ms: saved - start },
-    ...readServerTimings(perf).map(({ name, ms }) => ({
-      name: `wiki server: ${name}`,
-      ms,
-    })),
-    { name: 'purge site cache', ms: purged - saved },
-  ]
   noteSave(pageRef, timings)
   return { revision, timings }
 }

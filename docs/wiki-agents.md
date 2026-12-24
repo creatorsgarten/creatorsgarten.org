@@ -27,6 +27,8 @@ with wiki.page("Events/bkkjs25", summary="Add the venue") as page:
 
 ※ Warnings never stop a save. A change is easy to undo.
 
+※ You also see how long the save took. Set `CONTENTSGARTEN_TIMINGS=1` to see each step. A step like `save: putFile` is a part of `save`.
+
 ## ◆ Read and search
 
 ```python

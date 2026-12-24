@@ -202,6 +202,26 @@ test('line endings stay as they are', async ({ request }) => {
   expect(content).toBe('1\r\n2\r\nThree\r\n')
 })
 
+test('a save says how long it took, step by step on request', async ({
+  request,
+}) => {
+  await agent.pair(request)
+  const pageRef = newPageRef()
+  const short = agent.edit(pageRef, 'page.content = "One"')
+  expect(short.output).toMatch(/Took \d+\.\d s/)
+  expect(short.output).not.toContain('putFile')
+
+  const { output } = agent.script(`
+import os
+os.environ["CONTENTSGARTEN_TIMINGS"] = "1"
+with wiki.page("${pageRef}", summary="Try something") as page:
+    page.content = "Two"`)
+  expect(output).toMatch(/\d ms  read\n/)
+  expect(output).toContain('1500 ms  save: putFile')
+  expect(output).toMatch(/\d ms  first view: /)
+  expect(output).not.toContain('member')
+})
+
 test('likely mistakes give warnings, but are saved', async ({ request }) => {
   await agent.pair(request)
   const pageRef = newPageRef()

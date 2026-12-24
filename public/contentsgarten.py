@@ -38,6 +38,8 @@ approve, run your script again. The approval lasts 14 days.
 The co-author is you. Each edit credits you next to the person, in the same way
 as `Co-authored-by` in a Git commit.
 
+Set CONTENTSGARTEN_TIMINGS=1 to see how long each step of a save took.
+
 Please write summaries for people: say what changed and why. How the wiki works:
 https://github.com/creatorsgarten/creatorsgarten.org/blob/main/docs/wiki-guide.md
 """
@@ -191,7 +193,9 @@ class Wiki:
         body = {"pageRef": page.ref, "content": stored, "summary": summary}
         if page.revision is not None:
             body["oldRevision"] = page.revision
+        started = time.monotonic()
         result = self._call("POST", "savePage", body, with_key=True)
+        took = time.monotonic() - started
 
         # Keep what undo needs before anything else can go wrong.
         edit_id = secrets.token_hex(4)
@@ -209,6 +213,10 @@ class Wiki:
         )
         _say(f"\n■ {'Saved' if page.exists else 'Created'} {page.ref}: {summary}")
         _say(f"  {self.url}/wiki/{page.ref}")
+        _say(f"  Took {took:.1f} s")
+        if os.environ.get("CONTENTSGARTEN_TIMINGS"):
+            for step in result.get("timings", []):
+                _say(f"  {step['ms']:8.0f} ms  {step['name']}")
         _say(_diff(_lf(page._stored), _lf(stored)))
         for warning in result["warnings"]:
             _say(f"※ {warning}")
