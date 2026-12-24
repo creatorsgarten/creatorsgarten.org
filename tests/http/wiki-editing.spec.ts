@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test'
+import { newPageRef, readRevision, savePage, signInAs } from '../helpers.ts'
+
+test('visitors see the editor in read-only mode', async ({ request }) => {
+  const html = await (await request.get('/wiki/Sandbox/editor')).text()
+  expect(html).toContain('read-only mode')
+})
+
+test('someone outside the "creators" team cannot save', async ({ request }) => {
+  await signInAs(request, 'nok')
+  const pageRef = newPageRef()
+  const html = await (await request.get(`/wiki/${pageRef}/editor`)).text()
+  expect(html).toContain('Joined the &quot;creators&quot; team in GitHub')
+
+  const response = await savePage(request, pageRef, 'Not allowed', '')
+  expect(response.status()).toBe(500)
+  expect((await request.get(`/wiki/${pageRef}`)).status()).toBe(404)
+})
+
+test('a member creates a page, then changes it', async ({ request }) => {
+  await signInAs(request, 'mali')
+  const pageRef = newPageRef()
+
+  const created = await savePage(request, pageRef, '# First version', '')
+  expect(created.status()).toBe(302)
+  expect(await (await request.get(`/wiki/${pageRef}`)).text()).toContain(
+    'First version'
+  )
+
+  const revision = await readRevision(request, pageRef)
+  const changed = await savePage(request, pageRef, '# Second one', revision)
+  expect(changed.status()).toBe(302)
+  const html = await (await request.get(`/wiki/${pageRef}`)).text()
+  expect(html).toContain('Second one')
+  expect(html).not.toContain('First version')
+})
+
+test('saving over a newer change fails and gives the text back', async ({
+  request,
+}) => {
+  await signInAs(request, 'mali')
+  const pageRef = newPageRef()
+  await savePage(request, pageRef, 'Original', '')
+  const revision = await readRevision(request, pageRef)
+  await request.post(`/__stubs/wiki-commit?pageRef=${pageRef}`, {
+    data: 'Changed by someone else',
+  })
+
+  const response = await savePage(request, pageRef, 'My long edit', revision)
+  expect(response.status()).toBe(500)
+  expect(await response.text()).toContain('My long edit')
+})

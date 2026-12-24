@@ -2,7 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import { createHash, type BinaryLike } from 'crypto'
 
-const cacheDirectory = path.join(process.cwd(), '.cache')
+const cacheDirectory =
+  process.env.CACHE_DIR || path.join(process.cwd(), '.cache')
 
 export const getHash = (
   items: (string | number | BinaryLike)[],

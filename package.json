@@ -6,12 +6,13 @@
   "packageManager": "pnpm@12.6.0",
   "scripts": {
     "dev": "astro dev --port ${PORT:-5173}",
+    "dev:stubs": "node stubs/dev.ts",
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview --port ${PORT:-5173}",
     "astro": "astro",
     "format": "prettier --write --plugin-search-dir=. .",
-    "test": "vitest src",
+    "test": "vitest src stubs",
     "check-boundaries": "depcruise --config .dependency-cruiser.cjs src"
   },
   "dependencies": {
@@ -82,6 +83,7 @@
     "@types/youtube": "0.3.0",
     "astro": "7.5.2",
     "astro-seo": "1.2.0",
+    "contentsgarten": "3.0.0-next.0",
     "dependency-cruiser": "^18.1.0",
     "dotenv": "18.0.10",
     "prettier-plugin-astro": "1.0.1",

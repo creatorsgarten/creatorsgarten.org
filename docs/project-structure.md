@@ -21,7 +21,8 @@ The main source code is in the `src` directory:
 
 ## Development and Testing
 - [playwright.config.ts](../playwright.config.ts) - E2E testing configuration
-- [tests/](../tests) - Test files
+- [tests/](../tests) - E2E tests: `http/` needs no browser, `browser/` does
+- [stubs/](../stubs) - Stand-ins for outside services, see [Local Stubs](./stubs.md)
 - [docker-compose.yml](../docker-compose.yml) - Docker development setup
 
 ## Project Structure Overview

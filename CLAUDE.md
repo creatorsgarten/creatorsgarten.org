@@ -26,6 +26,28 @@ Refer to the [README.md](./README.md) for project overview, quick start commands
 - The error lifecycle hook is `.error(fn)`, not `.onError(fn)`.
 Before treating anything about the Elysia API as wrong, check `node_modules/elysia/dist/*.d.ts` (or the installed version in `package.json`) rather than relying on prior knowledge of older Elysia versions.
 
+## Test Your Changes Locally
+
+You can run the whole site without credentials, network access or a database. See [docs/stubs.md](./docs/stubs.md).
+
+```bash
+# Run the site on stubs. It stays in the foreground, so start it in the background
+PORT=3000 pnpm dev:stubs
+
+# Sign in as someone who can edit the wiki, then use the cookie
+curl -L -c jar -b jar 'http://localhost:3000/__stubs/sign-in?as=mali'
+
+# E2E tests that need no browser. Use this if you cannot install one
+npx playwright test --project=http
+
+# All E2E tests
+npx playwright test
+```
+
+- Add a test in `tests/http/` when you change what a page or API answers. Use `tests/browser/` only for what needs JavaScript in the page.
+- An error that starts with `[stubs]` or `[mongo stub]` names something the stubs do not cover yet. Add it there, do not work around it.
+- `main` only accepts commits that passed `e2e` and `type-safety`. Push to `test/<name>` first to run them, then push the same commit to `main`.
+
 ## Key Commands Beyond README
 
 ```bash

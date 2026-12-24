@@ -13,3 +13,9 @@ minimumReleaseAgeExclude:
   - '@elysia/eden@2.0.0-beta.1 || 2.0.0-beta.2'
 overrides:
   "@astrojs/check": "0.9.12"
+packageExtensions:
+  # Used only by the local stubs (stubs/). It runs on Elysia 1, whose peer range
+  # for exact-mirror conflicts with the site's Elysia 2, so give it its own copy.
+  contentsgarten@3.0.0-next.0:
+    dependencies:
+      exact-mirror: 0.2.9
