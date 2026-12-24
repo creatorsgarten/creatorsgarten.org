@@ -47,7 +47,14 @@ export async function updateFrontMatter(
 
     // Parse current content with gray-matter
     const existingContent = wikiPage.file.content || ''
-    const parsedContent = matter(existingContent)
+    const parsedContent = matter(existingContent, {
+      engines: {
+        // gray-matter runs front matter that starts with `---js` as code.
+        javascript: () => {
+          throw new Error('JavaScript front matter is not supported')
+        },
+      },
+    })
 
     // Clone frontmatter data to avoid direct mutations
     const oldFrontmatter = JSON.parse(JSON.stringify({ ...parsedContent.data }))
