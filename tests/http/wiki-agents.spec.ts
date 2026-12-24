@@ -363,7 +363,9 @@ test.describe('approving', () => {
 
 test('an agent has to say who it is, without posing as a GitHub user', () => {
   const nobody = agent.cli('pair', '--co-author', 'Test agent')
-  expect(nobody.output).toContain('must look like: Claude <noreply@')
+  expect(nobody.output).toContain(
+    'coAuthor: The co-author must look like: Claude <noreply@'
+  )
   for (const forged of [
     'X <1+someone@users.noreply.github.com>',
     'X <x@example.com>\nCo-authored-by: Y <y@example.com>',
@@ -384,5 +386,12 @@ test('a summary cannot add lines to a commit', async ({ request }) => {
   const saved = await request.post('/api/backend/wikiAgents/savePage', {
     data: { pageRef: newPageRef(), content: '', summary: 'A\nB' },
   })
-  expect(saved.status()).toBe(422)
+  expect(saved.status()).toBe(400)
+  expect(await saved.json()).toEqual({
+    error: 'summary: Must be a single line',
+  })
+
+  expect(agent.script('wiki.read("lunch")').output).toContain(
+    'pageRef: A page name starts with a capital letter'
+  )
 })

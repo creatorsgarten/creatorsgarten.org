@@ -37,6 +37,7 @@ import { verifySignature } from './signatures/verifySignature'
 import { generateCloudinarySignature } from './uploads/generateCloudinarySignature'
 import { getProfilePictureUrl } from './users/getProfilePictureUrl'
 import { getPublicProfile, getPublicProfiles } from './users/getPublicProfile'
+import { parseInput } from './wikiAgents/parseInput'
 import {
   approvalMessage,
   approveRequest,
@@ -49,7 +50,7 @@ import {
 } from './wikiAgents/keys'
 import {
   getPage,
-  pageRefSchema,
+  getPageSchema,
   savePage,
   savePageSchema,
   searchPages,
@@ -451,29 +452,24 @@ export const app = new Elysia()
   )
 
   // For the agents, through public/contentsgarten.py. Here, the token is the
-  // agent's key.
-  .post(
-    '/wikiAgents/requestAccess',
-    { body: requestAccessSchema },
-    ({ body }) => requestAccess(body)
+  // agent's key. In production, Elysia does not say what is wrong with invalid
+  // input, so these use `parseInput` to tell the agent.
+  .post('/wikiAgents/requestAccess', ({ body }) =>
+    requestAccess(parseInput(requestAccessSchema, body))
   )
 
   .get('/wikiAgents/getKeyStatus', ({ authToken }) => getKeyStatus(authToken))
 
-  .get(
-    '/wikiAgents/getPage',
-    { query: z.object({ pageRef: pageRefSchema }) },
-    ({ query }) => getPage(query.pageRef)
+  .get('/wikiAgents/getPage', ({ query }) =>
+    getPage(parseInput(getPageSchema, query).pageRef)
   )
 
-  .post('/wikiAgents/searchPages', { body: searchSchema }, ({ body }) =>
-    searchPages(body)
+  .post('/wikiAgents/searchPages', ({ body }) =>
+    searchPages(parseInput(searchSchema, body))
   )
 
-  .post(
-    '/wikiAgents/savePage',
-    { body: savePageSchema },
-    ({ authToken, body }) => savePage(authToken, body)
+  .post('/wikiAgents/savePage', ({ authToken, body }) =>
+    savePage(authToken, parseInput(savePageSchema, body))
   )
 
 export type App = typeof app

@@ -11,12 +11,14 @@ import { authenticateAgent } from './keys'
 // Same as in Contentsgarten
 const pageRefRegex = /^[A-Z0-9][A-Za-z0-9_/-]*$/
 
-export const pageRefSchema = z
+const pageRefSchema = z
   .string()
   .regex(
     pageRefRegex,
     'A page name starts with a capital letter or a digit, and has only letters, digits, and _/-'
   )
+
+export const getPageSchema = z.object({ pageRef: pageRefSchema })
 
 export const searchSchema = z.object({
   prefix: z.string().optional(),
