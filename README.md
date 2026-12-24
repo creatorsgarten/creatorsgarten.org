@@ -34,10 +34,11 @@ To get started with development, clone the repository and use the following comm
 # Install dependencies
 pnpm install
 
-# Set up environment variables
-cp .env.example .env
+# Run the site on stubs: made-up data, no credentials, no production
+pnpm dev:stubs
 
-# Run development server (uses remote mode by default)
+# Or run it against the production backend
+cp .env.example .env
 pnpm dev
 
 # Build for production
@@ -49,7 +50,7 @@ pnpm preview
 # Format code with Prettier
 pnpm format
 
-# Run all tests
+# Run all tests (on stubs)
 npx playwright test
 
 # Type check the codebase
@@ -62,6 +63,7 @@ For more details, see the [Development Guide](./docs/development-guide.md).
 For more detailed information about the project, please refer to the following documents:
 
 *   [**Development Guide (`docs/development-guide.md`)**](./docs/development-guide.md): Information on setting up your development environment, code style, build commands, and other development practices.
+*   [**Local Stubs (`docs/stubs.md`)**](./docs/stubs.md): How to run and test the whole site without credentials, network access or a database.
 *   [**Project Structure (`docs/project-structure.md`)**](./docs/project-structure.md): An overview of how the project is organized, including directory structure, key configuration files, and environment variables. Includes a high-level architecture diagram.
 *   [**Architecture Deep Dive (`docs/architecture.md`)**](./docs/architecture.md): Detailed insights into the packlet-based architecture, key platform features, backend API (Elysia/Eden) structure with a diagram, and external service dependencies.
 *   [**Wiki Guide (`docs/wiki-guide.md`)**](./docs/wiki-guide.md): Comprehensive guide to the wiki-driven content management system, including editing workflows, template system, and site configuration.

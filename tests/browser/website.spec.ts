@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 test('Homepage works', async ({ page }) => {
   await page.goto('/')
@@ -16,14 +16,7 @@ test('Can go to events page', async ({ page }) => {
 
 test('Events page can navigate into an event', async ({ page }) => {
   await page.goto('/events')
-  await page.getByRole('link', { name: 'Stupid Hackathon Bangkok' }).click()
-  await page
-    .getByRole('heading', { name: 'The Stupid Hackathon Bangkok' })
-    .click()
-})
-
-test('Event page works', async ({ page }) => {
-  await page.goto('/event/bkkjs17')
+  await page.getByRole('link', { name: 'Stub Conf 1' }).click()
   await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible()
 })
 

@@ -32,7 +32,8 @@ const config: PlaywrightTestConfig = {
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
+  // In CI, failures also show up as annotations on the commit.
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Maximum time each action such as `click()` can take. Defaults to 0 (no limit). */
@@ -50,8 +51,14 @@ const config: PlaywrightTestConfig = {
 
   /* Configure projects for major browsers */
   projects: [
+    /* Requests only. Runs anywhere, also where no browser can be installed. */
+    {
+      name: 'http',
+      testDir: './tests/http',
+    },
     {
       name: 'chromium',
+      testDir: './tests/browser',
       use: {
         ...devices['Desktop Chrome'],
       },
@@ -103,11 +110,16 @@ const config: PlaywrightTestConfig = {
   /* Folder for test artifacts such as screenshots, videos, traces, etc. */
   // outputDir: 'test-results/',
 
-  /* Run your local dev server before starting the tests */
+  /* The site runs on stubs, never on production. See docs/stubs.md. */
   webServer: {
-    command: 'pnpm dev',
-    port: targetedPort,
-    reuseExistingServer: true,
+    // Start Node directly, not through `pnpm dev:stubs`. Since pnpm 12.6,
+    // scripts run in their own process group. Playwright stops the server by
+    // killing the group it started, so the server survives, keeps the output
+    // pipe open, and Playwright waits for it forever.
+    command: 'node stubs/dev.ts',
+    env: { PORT: String(targetedPort) },
+    url: `http://localhost:${targetedPort}/__stubs`,
+    reuseExistingServer: !process.env.CI,
   },
 }
 
