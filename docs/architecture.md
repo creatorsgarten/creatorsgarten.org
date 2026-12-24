@@ -95,7 +95,7 @@ graph TD
     UsersRouter --> GetProfilePicture[getProfilePictureUrl]
 
     App --> AuthRouter[auth]
-    AuthRouter --> GetAuthUser[getAuthenticatedUser]
+    AuthRouter --> GetAuthUser[getAuthenticatedUser, getUserInfo]
     AuthRouter --> LinkOAuth[linkGitHubAccount, linkGoogleAccount, etc.]
     AuthRouter --> MintIdToken[mintIdToken]
     AuthRouter --> ReserveUsername[reserveUsername]

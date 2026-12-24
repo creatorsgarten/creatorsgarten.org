@@ -17,7 +17,7 @@ import { authenticateDiscord } from './auth/authenticateDiscord'
 import { authenticateEventpopUser } from './auth/authenticateEventpopUser'
 import { authenticateGitHub } from './auth/authenticateGitHub'
 import { authenticateGoogle } from './auth/authenticateGoogle'
-import { getAuthenticatedUser } from './auth/getAuthenticatedUser'
+import { getAuthenticatedUser, getUserInfo } from './auth/getAuthenticatedUser'
 
 import { authenticateDeviceAuthorizationSignature } from './auth/authenticateDeviceAuthorizationSignature'
 import { mintIdToken } from './auth/mintIdToken'
@@ -119,6 +119,11 @@ export const app = new Elysia()
 
   .get('/auth/getAuthenticatedUser', async ({ authToken }) =>
     nullable(await getAuthenticatedUser(authToken))
+  )
+
+  // For apps that use Authgarten, through /auth/userinfo
+  .get('/auth/getUserInfo', async ({ authToken }) =>
+    nullable(await getUserInfo(authToken))
   )
 
   .get(
