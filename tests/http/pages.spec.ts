@@ -49,6 +49,13 @@ test('a missing wiki page answers 404 and offers to create it', async ({
   expect(await response.text()).toContain('/wiki/Nonexistent/editor')
 })
 
+test('the wiki page of the webring leads to the webring', async ({
+  request,
+}) => {
+  const response = await request.get('/wiki/Ring', { maxRedirects: 0 })
+  expect(response.headers().location).toBe('/ring')
+})
+
 test('a wiki page with a redirect leads to its target', async ({ request }) => {
   const response = await request.get('/wiki/OldSandbox', { maxRedirects: 0 })
   expect(response.status()).toBe(301)
