@@ -105,7 +105,12 @@ const config: PlaywrightTestConfig = {
 
   /* Run your local dev server before starting the tests */
   webServer: {
-    command: 'pnpm dev',
+    // Start Astro directly, not through `pnpm dev`. Since pnpm 12.6, scripts run
+    // in their own process group. Playwright stops the server by killing the
+    // group it started, so the dev server survives, keeps the output pipe open,
+    // and Playwright waits for it forever.
+    // `--ignore-lock` also keeps Astro in the foreground when an AI agent runs it.
+    command: `node_modules/.bin/astro dev --port ${targetedPort} --ignore-lock`,
     port: targetedPort,
     reuseExistingServer: true,
   },
