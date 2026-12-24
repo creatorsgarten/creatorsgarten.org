@@ -1,7 +1,11 @@
 name: Tests
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      # `main` only accepts commits whose checks passed. Push to `test/<name>`
+      # to run the checks on a commit first, then push that commit to `main`.
+      - 'test/**'
   pull_request:
     branches: [main]
 
