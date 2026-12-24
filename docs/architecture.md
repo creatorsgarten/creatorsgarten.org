@@ -124,6 +124,11 @@ graph TD
     SignaturesRouter --> CreateSignature[createSignature]
     SignaturesRouter --> VerifySignature[verifySignature]
 
+    App --> WikiAgentsRouter[wikiAgents]
+    WikiAgentsRouter --> ApproveAgents[getRequest, approveRequest, listAgents, cancelAgent]
+    WikiAgentsRouter --> AgentAccess[requestAccess, getKeyStatus]
+    WikiAgentsRouter --> AgentPages[getPage, searchPages, savePage]
+
     App --> DeviceAuthRouter[deviceAuthorizations]
     DeviceAuthRouter --> SaveDeviceAuth[saveDeviceAuthorization]
     DeviceAuthRouter --> GetDeviceAuth[getDeviceAuthorization]

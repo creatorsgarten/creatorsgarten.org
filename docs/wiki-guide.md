@@ -33,6 +33,8 @@ To edit wiki content, you need:
 
 If you lack permissions, the editor pages will display the requirements and provide appropriate links to complete the setup.
 
+To let an agent edit for you, see [Editing the wiki with an agent](./wiki-agents.md).
+
 ## Content Types & Editor URLs
 
 ### Events

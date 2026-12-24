@@ -11,14 +11,21 @@ function client(authorizationToken?: string) {
   })
 }
 
+export class ContentsgartenError extends Error {
+  constructor(
+    public status: number,
+    public body: unknown
+  ) {
+    super(`Contentsgarten REST API error (${status}): ${JSON.stringify(body)}`)
+  }
+}
+
 async function unwrap<Data, Err>(
   promise: Promise<{ data?: Data; error?: Err; response: Response }>
 ): Promise<Data> {
   const { data, error, response } = await promise
   if (error !== undefined) {
-    throw new Error(
-      `Contentsgarten REST API error (${response.status}): ${JSON.stringify(error)}`
-    )
+    throw new ContentsgartenError(response.status, error)
   }
   return data as Data
 }
@@ -92,6 +99,8 @@ export const contentsgarten = (authorizationToken?: string) => {
         pageRef: string
         newContent: string
         oldRevision?: string
+        /** One line about the change, for the commit message. */
+        summary?: string
       }) =>
         unwrap(
           c.PUT('/page', {
@@ -99,6 +108,7 @@ export const contentsgarten = (authorizationToken?: string) => {
             body: {
               newContent: input.newContent,
               oldRevision: input.oldRevision,
+              summary: input.summary,
             },
           })
         ),

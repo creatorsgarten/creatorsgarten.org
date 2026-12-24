@@ -1,0 +1,107 @@
+---
+import Head from '$commons/head.astro'
+import Breadcrumb from '$components/breadcrumb.astro'
+import { backendErrorMessage } from '$functions/getBackend'
+import BaseLayout from '$layouts/base.astro'
+
+const { user, backend } = Astro.locals
+if (!user) {
+  return Astro.redirect(
+    '/auth/login?dest=' +
+      encodeURIComponent(Astro.url.pathname + Astro.url.search)
+  )
+}
+
+const code = (Astro.url.searchParams.get('code') ?? '').toUpperCase()
+let message = ''
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData()
+  const { error } = await backend.wikiAgents.approveRequest.post({
+    code,
+    signature: String(formData.get('signature')),
+  })
+  if (!error) return Astro.redirect('/dashboard/agents?approved=1')
+  message = backendErrorMessage(error, 'Unable to approve')
+}
+
+const { data: request, error: requestError } =
+  await backend.wikiAgents.getRequest.get({ query: { code } })
+if (requestError) {
+  message = backendErrorMessage(requestError, 'Unable to find this request')
+}
+const gitHub = user.connections.github
+---
+
+<Head title="Let an agent edit the wiki | Dashboard" />
+
+<BaseLayout class="mx-auto mt-8 max-w-7xl space-y-6 *:px-6">
+  <Breadcrumb
+    parents={[
+      { title: 'Dashboard', href: '/dashboard' },
+      { title: 'Wiki agents', href: '/dashboard/agents' },
+    ]}
+    title="Approve"
+  />
+
+  <div class="mx-auto max-w-2xl space-y-6">
+    {message && (
+      <p
+        role="alert"
+        class="rounded-md border border-red-300 bg-red-50 p-3 text-red-800"
+      >
+        {message}.
+      </p>
+    )}
+
+    {request && (
+      <div class="space-y-4 rounded-2xl border border-neutral-300 bg-white p-6">
+        <h2 class="text-lg font-medium">
+          Let “{request.agentName}” edit the wiki for you?
+        </h2>
+
+        <div>
+          <p class="text-sm text-neutral-600">
+            The agent must show you this same code
+          </p>
+          <p class="font-mono text-3xl tracking-widest">{code}</p>
+        </div>
+
+        <ul class="list-disc space-y-1 pl-5">
+          <li>It can change any wiki page that you can change.</li>
+          <li>
+            Its changes are public, and show as “{request.agentName}, for{' '}
+            {gitHub?.username ?? user.name}”.
+          </li>
+          <li>It cannot do anything else with your account.</li>
+          <li>This ends after 14 days. You can cancel it before that.</li>
+        </ul>
+
+        <p class="rounded-md border border-yellow-300 bg-yellow-100 p-3 text-sm text-yellow-800">
+          Only approve this if you are working with this agent now. Agents
+          choose their own names. If someone sent you this link, close the page.
+        </p>
+
+        {gitHub ? (
+          <form method="post" data-astro-reload>
+            <input type="hidden" name="signature" value={request.signature} />
+            <button
+              type="submit"
+              class="inline-flex w-full shrink-0 justify-center rounded-md bg-[#1c1916] px-4 py-2 text-white sm:w-auto sm:rounded-full"
+            >
+              Let it edit for me
+            </button>
+          </form>
+        ) : (
+          <p>
+            You need a GitHub account to edit the wiki.{' '}
+            <a href="/dashboard/profile" class="underline">
+              Connect your GitHub account
+            </a>
+            , then open this link again.
+          </p>
+        )}
+      </div>
+    )}
+  </div>
+</BaseLayout>

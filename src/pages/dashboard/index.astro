@@ -51,6 +51,13 @@ const services = websiteConfig?.integrations.services ?? []
       badge={joinedEvents?.length || undefined}
     />
 
+    <PortalCard
+      title="Wiki agents"
+      description="Let your agents edit the wiki for you"
+      icon="heroicons:cpu-chip"
+      href="/dashboard/agents"
+    />
+
     {
       services.map(service => (
         <PortalCard

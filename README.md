@@ -67,5 +67,6 @@ For more detailed information about the project, please refer to the following d
 *   [**Project Structure (`docs/project-structure.md`)**](./docs/project-structure.md): An overview of how the project is organized, including directory structure, key configuration files, and environment variables. Includes a high-level architecture diagram.
 *   [**Architecture Deep Dive (`docs/architecture.md`)**](./docs/architecture.md): Detailed insights into the packlet-based architecture, key platform features, backend API (Elysia/Eden) structure with a diagram, and external service dependencies.
 *   [**Wiki Guide (`docs/wiki-guide.md`)**](./docs/wiki-guide.md): Comprehensive guide to the wiki-driven content management system, including editing workflows, template system, and site configuration.
+*   [**Editing the wiki with an agent (`docs/wiki-agents.md`)**](./docs/wiki-agents.md): How an agent edits the live wiki from Python, and how people approve it.
 *   [**Component Guide (`docs/components.md`)**](./docs/components.md): Information about the UI components used in the project.
 ```

@@ -79,7 +79,14 @@ await dev({
   vite: {
     cacheDir: 'node_modules/.vite-stubs',
     server: { strictPort: true },
-    plugins: [stubsPlugin({ csrfSecret, outbox, commitToWiki: wiki.commit })],
+    plugins: [
+      stubsPlugin({
+        csrfSecret,
+        outbox,
+        commitToWiki: wiki.commit,
+        wikiCommits: wiki.commits,
+      }),
+    ],
   },
 })
 console.log(`\nRunning on stubs. Sign in at http://localhost:${port}/__stubs\n`)

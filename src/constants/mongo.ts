@@ -5,6 +5,7 @@ import type { DeviceAuthorization } from '$types/mongo/DeviceAuthorization'
 import type { GardenAccess } from '$types/mongo/GardenAccess'
 import type { OAuthAudit } from '$types/mongo/OAuthAudit'
 import type { User } from '$types/mongo/User'
+import type { WikiAgentKey } from '$types/mongo/WikiAgentKey'
 import type { WorkingGroup } from '$types/mongo/WorkingGroup'
 import type { WorkingGroupMember } from '$types/mongo/WorkingGroupMember'
 
@@ -28,6 +29,7 @@ export const collections = {
   deviceAuthorizations: db.collection<DeviceAuthorization>(
     'deviceAuthorizations'
   ),
+  wikiAgentKeys: db.collection<WikiAgentKey>('wikiAgentKeys'),
   workingGroups: db.collection<WorkingGroup>('workingGroups'),
   workingGroupMembers: db.collection<WorkingGroupMember>('workingGroupMembers'),
 }

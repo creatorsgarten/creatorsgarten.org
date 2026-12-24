@@ -62,6 +62,19 @@ npx playwright test --headed  # Run with browser visible
 
 This project uses a sophisticated wiki-driven content management system. For comprehensive wiki documentation, see the [Wiki Guide](./docs/wiki-guide.md).
 
+### Use `contentsgarten.py` to edit the live wiki
+
+This is the best way for an agent. You need no browser and no sign-in, only a one-time approval from the user. See [Editing the wiki with an agent](./docs/wiki-agents.md).
+
+```python
+from contentsgarten import wiki  # curl -fO https://creatorsgarten.org/contentsgarten.py
+
+with wiki.page("Events/bkkjs25", summary="Add the venue") as page:
+    page.content = page.content.replace("TBA", "One Bangkok")
+```
+
+The rest of this section is for editing through the website in a browser.
+
 ### Prerequisites for AI Agents
 **IMPORTANT**: Before attempting any wiki edits, you MUST:
 1. **Ask the user to log in** with an account that has editing permissions

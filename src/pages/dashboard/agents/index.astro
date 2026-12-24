@@ -1,0 +1,97 @@
+---
+import Head from '$commons/head.astro'
+import Breadcrumb from '$components/breadcrumb.astro'
+import { backendErrorMessage } from '$functions/getBackend'
+import BaseLayout from '$layouts/base.astro'
+
+const { user, backend } = Astro.locals
+if (!user) {
+  return Astro.redirect(
+    '/auth/login?dest=' +
+      encodeURIComponent(Astro.url.pathname + Astro.url.search)
+  )
+}
+
+if (Astro.request.method === 'POST') {
+  const formData = await Astro.request.formData()
+  const { error } = await backend.wikiAgents.cancelAgent.post({
+    id: String(formData.get('id')),
+  })
+  if (error) throw new Error(backendErrorMessage(error, 'Unable to cancel'))
+  return Astro.redirect('/dashboard/agents')
+}
+
+const { data: agents, error } = await backend.wikiAgents.listAgents.get()
+if (error) throw new Error(backendErrorMessage(error, 'Unable to list agents'))
+
+const formatDate = (date: string) =>
+  new Date(date).toLocaleString('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Bangkok',
+  })
+---
+
+<Head title="Wiki agents | Dashboard" />
+
+<BaseLayout class="mx-auto mt-8 max-w-7xl space-y-6 *:px-6">
+  <Breadcrumb
+    parents={[{ title: 'Dashboard', href: '/dashboard' }]}
+    title="Wiki agents"
+  />
+
+  <div class="mx-auto max-w-2xl space-y-6">
+    {Astro.url.searchParams.has('approved') && (
+      <p
+        role="status"
+        class="rounded-md border border-green-300 bg-green-50 p-3 text-green-800"
+      >
+        Approved. Go back to your agent and tell it to continue.
+      </p>
+    )}
+
+    <p>
+      These agents can edit{' '}
+      <a href="/wiki" class="underline">
+        the wiki
+      </a>{' '}
+      for you.
+    </p>
+
+    {agents.length === 0 && <p class="text-neutral-600">None yet.</p>}
+
+    {agents.map(agent => (
+      <form
+        method="post"
+        class="flex items-center justify-between gap-4 rounded-2xl border border-neutral-300 bg-white p-6"
+      >
+        <div>
+          <h2 class="text-lg font-medium">{agent.agentName}</h2>
+          <p class="text-sm text-neutral-600">
+            Last saved a page:{' '}
+            {agent.lastUsedAt ? formatDate(agent.lastUsedAt) : 'never'}
+          </p>
+          <p class="text-sm text-neutral-600">
+            Ends: {formatDate(agent.expiresAt)}
+          </p>
+        </div>
+        <input type="hidden" name="id" value={agent.id} />
+        <button
+          type="submit"
+          aria-label={`Cancel ${agent.agentName}`}
+          class="rounded-md border border-red-300 px-4 py-2 text-red-700 hover:bg-red-50"
+        >
+          Cancel
+        </button>
+      </form>
+    ))}
+
+    <div class="rounded-2xl border border-neutral-300 bg-white p-6">
+      <h2 class="mb-2 text-lg font-medium">Add an agent</h2>
+      <p class="mb-3">
+        Give your agent this command. The file explains itself.
+      </p>
+      <pre class="overflow-x-auto rounded-md bg-neutral-100 p-3 text-sm"><code>curl -fO https://creatorsgarten.org/contentsgarten.py && python3 contentsgarten.py</code></pre>
+    </div>
+  </div>
+</BaseLayout>

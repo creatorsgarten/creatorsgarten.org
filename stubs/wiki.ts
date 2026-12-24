@@ -5,6 +5,7 @@
  */
 import { Contentsgarten, handleContentsgartenRestRequest } from 'contentsgarten'
 import jwt from 'jsonwebtoken'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -21,6 +22,18 @@ interface StoredFile {
   authors: number[]
 }
 
+interface Commit {
+  path: string
+  message: string
+}
+
+/**
+ * The live wiki adds the summary of a save to the commit message, but the
+ * version of `contentsgarten` on npm does not know summaries yet. Until we
+ * install one that does (`PUT /page` takes a `summary`), do the same here.
+ */
+const sentSummary = new AsyncLocalStorage<string | undefined>()
+
 export async function createWikiStub(options: {
   /** Folder with the initial `<PageRef>.md` files. It is never written to. */
   contentDir: string
@@ -29,8 +42,9 @@ export async function createWikiStub(options: {
   publicKey: string
 }) {
   const files = readContent(options.contentDir)
+  const commits: Commit[] = []
   const wiki = new Contentsgarten({
-    storage: createStorage(files),
+    storage: createStorage(files, commits),
     pageDatabase: createPageDatabase(),
     pageFilePrefix: 'wiki/',
     pageFileExtension: '.md',
@@ -73,7 +87,12 @@ export async function createWikiStub(options: {
           },
   })
   const { pathname } = new URL(options.baseUrl)
-  const handle = handleContentsgartenRestRequest(wiki, pathname)
+  const handleRequest = handleContentsgartenRestRequest(wiki, pathname)
+  const handle = async (request: Request) => {
+    if (request.method !== 'PUT') return handleRequest(request)
+    const { summary } = await request.clone().json()
+    return sentSummary.run(summary, () => handleRequest(request))
+  }
 
   // Search reads the page database, which the engine fills when it loads a page.
   for (const filePath of files.keys()) {
@@ -84,6 +103,8 @@ export async function createWikiStub(options: {
 
   return {
     handle,
+    /** What has been saved through the wiki, oldest first. */
+    commits,
     /** Changes a page the way a commit on GitHub does, behind the site's back. */
     commit(pageRef: string, content: string) {
       files.set(`wiki/${pageRef}.md`, {
@@ -127,7 +148,10 @@ function getRevision(content: Buffer) {
     .digest('hex')
 }
 
-function createStorage(files: Map<string, StoredFile>): Config['storage'] {
+function createStorage(
+  files: Map<string, StoredFile>,
+  commits: Commit[]
+): Config['storage'] {
   return {
     async getFile(_ctx, filePath) {
       const file = files.get(filePath)
@@ -139,7 +163,7 @@ function createStorage(files: Map<string, StoredFile>): Config['storage'] {
         lastModifiedBy: findLogins(file.authors.slice(-1)),
       }
     },
-    async putFile(_ctx, filePath, { content, revision, userId }) {
+    async putFile(_ctx, filePath, { content, revision, userId, message }) {
       // GitHub refuses a write that is not based on the latest revision.
       const existing = files.get(filePath)
       if (existing && !revision) {
@@ -157,6 +181,14 @@ function createStorage(files: Map<string, StoredFile>): Config['storage'] {
         authors: [...(existing?.authors ?? []), ...(userId ? [userId] : [])],
       }
       files.set(filePath, file)
+      const summary = sentSummary.getStore()
+      commits.push({
+        path: filePath,
+        message:
+          summary && !message.includes(summary)
+            ? `${message}: ${summary}`
+            : message,
+      })
       return {
         revision: getRevision(content),
         lastModified: file.lastModified,

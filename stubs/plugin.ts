@@ -35,6 +35,7 @@ export function stubsPlugin(options: {
   csrfSecret: string
   outbox: unknown[]
   commitToWiki: (pageRef: string, content: string) => void
+  wikiCommits: { path: string; message: string }[]
 }): VitePlugin {
   const callback = (account: string, state: string) =>
     `/auth/callback?${new URLSearchParams({ code: `stub-${account}`, state })}`
@@ -80,6 +81,14 @@ export function stubsPlugin(options: {
 
     '/__stubs/outbox': (_url, _req, res) =>
       send(res, 200, JSON.stringify(options.outbox), 'application/json'),
+
+    '/__stubs/wiki-history': (url, _req, res) => {
+      const path = `wiki/${url.searchParams.get('pageRef')}.md`
+      const messages = options.wikiCommits
+        .filter(commit => commit.path === path)
+        .map(commit => commit.message)
+      send(res, 200, JSON.stringify(messages), 'application/json')
+    },
 
     '/__stubs/wiki-commit': async (url, req, res) => {
       const pageRef = url.searchParams.get('pageRef')

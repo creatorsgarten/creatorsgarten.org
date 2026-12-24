@@ -242,14 +242,20 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': {
+          /** @description What changed and why. Added to the commit message. */
+          summary?: string
           newContent: string
           oldRevision?: string
         }
         'application/x-www-form-urlencoded': {
+          /** @description What changed and why. Added to the commit message. */
+          summary?: string
           newContent: string
           oldRevision?: string
         }
         'multipart/form-data': {
+          /** @description What changed and why. Added to the commit message. */
+          summary?: string
           newContent: string
           oldRevision?: string
         }

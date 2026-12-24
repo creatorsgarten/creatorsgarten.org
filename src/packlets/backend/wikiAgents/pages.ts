@@ -1,0 +1,178 @@
+/** The wiki, as agents see it. */
+import { contentsgarten, ContentsgartenError } from '$constants/contentsgarten'
+import { purgeFileSystem } from '$functions/fileSystem'
+import { parseFrontMatter } from '$functions/parseFrontMatter'
+import { z } from 'zod'
+import { fromZodError } from 'zod-validation-error'
+import { ApiError } from '../apiError'
+import { mintIdToken } from '../auth/mintIdToken'
+import { authenticateAgent } from './keys'
+
+// Same as in Contentsgarten
+const pageRefRegex = /^[A-Z0-9][A-Za-z0-9_/-]*$/
+
+export const pageRefSchema = z
+  .string()
+  .regex(
+    pageRefRegex,
+    'A page name starts with a capital letter or a digit, and has only letters, digits, and _/-'
+  )
+
+export const searchSchema = z.object({
+  prefix: z.string().optional(),
+  match: z
+    .record(
+      z.string(),
+      z.union([z.string(), z.array(z.string()), z.literal(true)])
+    )
+    .optional(),
+})
+
+export const savePageSchema = z.object({
+  pageRef: pageRefSchema,
+  content: z.string(),
+  /** The revision that the change is based on. Leave it out for a new page. */
+  oldRevision: z.string().optional(),
+  summary: z
+    .string()
+    .trim()
+    .min(1, 'Say what you changed')
+    .max(200)
+    .regex(/^[^\r\n]*$/, 'Must be a single line'),
+})
+
+export async function getPage(pageRef: string) {
+  const page = await contentsgarten().view.query({ pageRef, revalidate: true })
+  return {
+    pageRef,
+    exists: page.file?.revision !== undefined,
+    revision: page.file?.revision ?? null,
+    /** The page as it is stored */
+    content: page.file?.content ?? '',
+    /** The Markdown that is left after Liquid has run */
+    rendered: page.content,
+    /** 200, 301 for a redirect, 404, or 500 if the page cannot be rendered */
+    status: page.status,
+  }
+}
+
+export async function searchPages(query: z.infer<typeof searchSchema>) {
+  const { results } = await contentsgarten().search.query(query)
+  return results.map(({ pageRef, frontMatter, lastModified }) => ({
+    pageRef,
+    frontMatter,
+    lastModified,
+  }))
+}
+
+export async function savePage(
+  key: string | undefined,
+  input: z.infer<typeof savePageSchema>
+) {
+  const { agentName, user } = await authenticateAgent(key)
+  const gitHub = user.connections.github
+  if (!gitHub) {
+    throw new ApiError({
+      code: 'FORBIDDEN',
+      message: `${user.name} has no GitHub account connected to the site`,
+    })
+  }
+
+  // The wiki trusts tokens from this site. The agent never gets to see it,
+  // because it would also work elsewhere.
+  const { idToken } = await mintIdToken(
+    user,
+    'https://wiki.creatorsgarten.org',
+    undefined,
+    []
+  )
+  const wiki = contentsgarten(idToken)
+  const { pageRef } = input
+
+  const before = await wiki.view.query({
+    pageRef,
+    revalidate: true,
+    render: true,
+  })
+  if (before.file?.revision !== input.oldRevision) throw changedMeanwhile()
+
+  const { revision } = await wiki.save
+    .mutate({
+      pageRef,
+      newContent: input.content,
+      oldRevision: input.oldRevision,
+      summary: `${input.summary} (${agentName}, for ${gitHub.username})`,
+    })
+    .catch(error => {
+      throw toApiError(error)
+    })
+  await purgeFileSystem(['wiki', pageRef])
+
+  // The page is saved. From here on, nothing may make this look like a failure.
+  const warnings = await getWarnings(
+    pageRef,
+    findPageLinks(before.rendered?.html)
+  ).catch(error => {
+    console.error('Unable to check the saved page:', error)
+    return ['The page is saved, but checking it for mistakes failed.']
+  })
+  return { revision: revision ?? null, warnings }
+}
+
+const changedMeanwhile = () =>
+  new ApiError({
+    code: 'CONFLICT',
+    message: 'The page has changed since you read it',
+  })
+
+function toApiError(error: unknown) {
+  if (!(error instanceof ContentsgartenError)) return error
+  if (error.status === 409) return changedMeanwhile()
+  const { error: message } = (error.body ?? {}) as { error?: unknown }
+  if (error.status === 403 && typeof message === 'string') {
+    return new ApiError({ code: 'FORBIDDEN', message })
+  }
+  console.error(error)
+  return new ApiError({
+    code: 'INTERNAL_SERVER_ERROR',
+    message: `The wiki answered with an error (${error.status}). Check the page before you try again, because the change may be saved`,
+  })
+}
+
+/** Finds likely mistakes. They never stop a save, because undoing is easy. */
+async function getWarnings(pageRef: string, linksBefore: Set<string>) {
+  const page = await contentsgarten().view.query({ pageRef, render: true })
+  if (page.status === 500) {
+    return [`The page cannot be shown now. ${page.content}`]
+  }
+  if (page.status !== 200) return []
+
+  const warnings: string[] = []
+  const frontMatter = parseFrontMatter(page.frontMatter)
+  if (!frontMatter.success) {
+    warnings.push(
+      fromZodError(frontMatter.error, { prefix: 'Front matter' }).message
+    )
+  }
+
+  const newLinks = [...findPageLinks(page.rendered?.html)].filter(
+    link => !linksBefore.has(link) && !link.startsWith('Special/')
+  )
+  const linked = newLinks.filter(link => pageRefRegex.test(link))
+  const found = new Set(
+    linked.length > 0
+      ? (await contentsgarten().search.query({ pageRef: linked })).results.map(
+          result => result.pageRef
+        )
+      : []
+  )
+  for (const link of newLinks) {
+    if (!found.has(link)) {
+      warnings.push(`Links to ${link}, which does not exist yet`)
+    }
+  }
+  return warnings
+}
+
+const findPageLinks = (html = '') =>
+  new Set([...html.matchAll(/href="\/wiki\/([^"?#]+)/g)].map(match => match[1]))
