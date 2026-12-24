@@ -1,5 +1,5 @@
 import { getContentsgarten } from '../getContentsgarten'
-import { purgeFileSystem } from '../fileSystem'
+import { saveWikiPage } from './saveWikiPage'
 import type { AstroGlobal } from 'astro'
 
 export const updateWiki = async (
@@ -10,13 +10,11 @@ export const updateWiki = async (
 ) => {
   try {
     const wiki = getContentsgarten(Astro)
-    await wiki.save.mutate({
+    return await saveWikiPage(wiki, {
       pageRef,
       newContent: content,
       oldRevision,
     })
-
-    await purgeFileSystem(['wiki', pageRef])
   } catch (e) {
     console.error(e)
     throw new Error('unable-to-edit')

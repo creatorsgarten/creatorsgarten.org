@@ -31,14 +31,22 @@ interface Commit {
 }
 
 /**
- * The live wiki adds the summary and the co-author of a save to the commit, but
- * the version of `contentsgarten` on npm does not know them yet. Until we
- * install one that does (see the body of `PUT /page`), do the same here.
+ * The live wiki adds the summary and the co-author of a save to the commit, and
+ * answers with timings, but the version of `contentsgarten` on npm does not do
+ * so yet. Until we install one that does (see `PUT /page`), do the same here.
  */
 const sentDetails = new AsyncLocalStorage<{
   summary?: string
   coAuthor?: string
 }>()
+
+const samplePerf = [
+  'start: 2026-01-01T00:00:00.000Z',
+  '0.000s ~ 0.200s | authorize (took 0.200s)',
+  '0.000s ~ 0.200s | cache(team:creatorsgarten/creators:member:1, ttl=300000) (MISS) (took 0.200s)',
+  '0.200s ~ 1.700s | putFile (took 1.500s)',
+  '1.700s | finish (total 1.700s))',
+]
 
 export async function createWikiStub(options: {
   /** Folder with the initial `<PageRef>.md` files. It is never written to. */
@@ -97,7 +105,11 @@ export async function createWikiStub(options: {
   const handle = async (request: Request) => {
     if (request.method !== 'PUT') return handleRequest(request)
     const details = await request.clone().json()
-    return sentDetails.run(details, () => handleRequest(request))
+    const response = await sentDetails.run(details, () =>
+      handleRequest(request)
+    )
+    if (!response.ok) return response
+    return Response.json({ perf: samplePerf, ...(await response.json()) })
   }
 
   // Search reads the page database, which the engine fills when it loads a page.

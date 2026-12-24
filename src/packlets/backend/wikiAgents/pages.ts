@@ -1,7 +1,7 @@
 /** The wiki, as agents see it. */
 import { contentsgarten, ContentsgartenError } from '$constants/contentsgarten'
-import { purgeFileSystem } from '$functions/fileSystem'
 import { parseFrontMatter } from '$functions/parseFrontMatter'
+import { saveWikiPage } from '$functions/wiki/saveWikiPage'
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 import { ApiError } from '../apiError'
@@ -97,18 +97,15 @@ export async function savePage(
   })
   if (before.file?.revision !== input.oldRevision) throw changedMeanwhile()
 
-  const { revision } = await wiki.save
-    .mutate({
-      pageRef,
-      newContent: input.content,
-      oldRevision: input.oldRevision,
-      summary: input.summary,
-      coAuthor,
-    })
-    .catch(error => {
-      throw toApiError(error)
-    })
-  await purgeFileSystem(['wiki', pageRef])
+  const { revision } = await saveWikiPage(wiki, {
+    pageRef,
+    newContent: input.content,
+    oldRevision: input.oldRevision,
+    summary: input.summary,
+    coAuthor,
+  }).catch(error => {
+    throw toApiError(error)
+  })
 
   // The page is saved. From here on, nothing may make this look like a failure.
   const warnings = await getWarnings(

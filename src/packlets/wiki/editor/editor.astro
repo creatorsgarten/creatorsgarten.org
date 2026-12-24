@@ -43,7 +43,10 @@ const gitHubUrl = `https://github.com/creatorsgarten/wiki/blob/main/wiki/${pageR
         )
       }
     </div>
-    <form class="py-4" method="POST">
+    {/* `data-astro-reload` lets the browser submit the form. Astro's router
+      cannot show the plain text of a failed save. It would load the editor
+      again instead, and the changes would be lost. */}
+    <form class="py-4" method="POST" data-astro-reload data-wiki-editor>
       <input type="hidden" name="pageRef" value={pageRef} />
       <input type="hidden" name="revision" value={file?.revision} />
       <EditorTextarea
@@ -55,9 +58,37 @@ const gitHubUrl = `https://github.com/creatorsgarten/wiki/blob/main/wiki/${pageR
         <button
           class="rounded-md bg-[#1c1916] px-4 py-2 text-white disabled:cursor-not-allowed disabled:bg-neutral-600"
           type="submit"
+          autocomplete="off"
           disabled={!editable.granted}>Save changes</button
         >
       </div>
     </form>
   </div>
 </div>
+
+<script>
+  // Saving takes a few seconds, so show that it is under way. This listens on
+  // the document, because Astro's router runs a script only once.
+  let resetButton = () => {}
+
+  document.addEventListener('submit', event => {
+    const form = event.target as HTMLFormElement
+    if (!form.matches('[data-wiki-editor]')) return
+    const button = form.querySelector<HTMLButtonElement>('[type="submit"]')!
+    const label = button.textContent
+    button.disabled = true
+    button.textContent = 'Saving…'
+    // Nothing tells us that someone stopped the save, so give the button back
+    // after a while. Otherwise they could no longer save what they wrote.
+    const timer = setTimeout(() => resetButton(), 30_000)
+    resetButton = () => {
+      clearTimeout(timer)
+      button.disabled = false
+      button.textContent = label
+      resetButton = () => {}
+    }
+  })
+
+  // Back in the editor through the Back button
+  window.addEventListener('pageshow', () => resetButton())
+</script>

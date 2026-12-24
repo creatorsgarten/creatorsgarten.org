@@ -1,6 +1,8 @@
 import { contentsgarten } from '$constants/contentsgarten'
 import { getHash, readFileSystem, writeFileSystem } from '../fileSystem'
 
+import { noteFetch } from './saveTimings'
+
 import type { ContentsgartenOutput } from '$types/ContentsgartenOutput'
 
 type TRPCResponse = ContentsgartenOutput['view']
@@ -21,12 +23,14 @@ export const getMarkdownFromSlug = async <Frontmatter = Record<string, string>>(
     if (cachedMarkdownResponse !== null) return cachedMarkdownResponse.data
     else throw new Error('cache-miss')
   } catch (e) {
+    const start = performance.now()
     const fetchedMarkdownResponse = (await contentsgarten().view.query({
       pageRef: slug,
       withFile: true,
       revalidate: false,
       render: true,
     })) as MarkdownResponse<Frontmatter>
+    noteFetch(slug, performance.now() - start, fetchedMarkdownResponse.perf)
 
     if (fetchedMarkdownResponse.status === 200)
       await writeFileSystem(cacheKey, fetchedMarkdownResponse)

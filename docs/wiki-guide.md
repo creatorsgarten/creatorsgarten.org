@@ -230,6 +230,14 @@ announcements:
 - Verify template exists at `/wiki/Template/TemplateName`
 - Review template parameters and expected data structure
 
+### Saving Is Slow
+1. Open the browser's developer tools, go to the Network tab, and turn on "Preserve log"
+2. Save the page
+3. Select the `editor` request that answered with 302, and open its Timing tab. "Server Timing" lists each step. Steps can contain other steps
+4. For the first view after the save, look at the comment at the end of the page's source
+
+The server logs both too. Look for `[wiki-timings]`.
+
 ### Configuration Not Updating
 - Wait up to 1 minute for cache to refresh
 - Check YAML syntax in WebsiteConfig for errors

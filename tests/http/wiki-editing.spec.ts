@@ -23,6 +23,9 @@ test('a member creates a page, then changes it', async ({ request }) => {
 
   const created = await savePage(request, pageRef, '# First version', '')
   expect(created.status()).toBe(302)
+  const timings = created.headers()['server-timing']
+  expect(timings).toContain('desc="wiki server: putFile";dur=1500.0')
+  expect(timings).not.toContain('member')
   expect(await (await request.get(`/wiki/${pageRef}`)).text()).toContain(
     'First version'
   )

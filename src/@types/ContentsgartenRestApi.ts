@@ -276,6 +276,7 @@ export interface operations {
         content: {
           'application/json': {
             revision?: string
+            perf?: string[]
           }
         }
       }

@@ -1,6 +1,7 @@
 ---
 import Wiki from '$wiki/wiki.astro'
 import { getWikiPageViewModel } from '$functions/wiki/getWikiPageViewModel'
+import { toServerTimingHeader } from '$functions/wiki/saveTimings'
 import { updateWiki } from '$functions/wiki/updateWiki'
 
 let { pageRef } = Astro.params
@@ -18,14 +19,16 @@ if (Astro.request.method === 'POST') {
   const content = data.get('content')
   try {
     if (pageRef && content) {
-      await updateWiki(
+      const { timings } = await updateWiki(
         pageRef.toString(),
         content.toString(),
         (typeof revision === 'string' && revision) || undefined,
         Astro
       )
 
-      return Astro.redirect(`/wiki/${pageRef}`)
+      const response = Astro.redirect(`/wiki/${pageRef}`)
+      response.headers.set('Server-Timing', toServerTimingHeader(timings))
+      return response
     }
   } catch (e) {
     console.error(e)
