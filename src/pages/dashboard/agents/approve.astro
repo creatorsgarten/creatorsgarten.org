@@ -57,7 +57,7 @@ const gitHub = user.connections.github
     {request && (
       <div class="space-y-4 rounded-2xl border border-neutral-300 bg-white p-6">
         <h2 class="text-lg font-medium">
-          Let “{request.agentName}” edit the wiki for you?
+          Let {request.coAuthor.replace(/ <.*/, '')} edit the wiki for you?
         </h2>
 
         <div>
@@ -70,8 +70,10 @@ const gitHub = user.connections.github
         <ul class="list-disc space-y-1 pl-5">
           <li>It can change any wiki page that you can change.</li>
           <li>
-            Its changes are public, and show as “{request.agentName}, for{' '}
-            {gitHub?.username ?? user.name}”.
+            Its changes are public. They credit you, and this co-author:
+            <span class="block font-mono text-sm break-words">
+              {request.coAuthor}
+            </span>
           </li>
           <li>It cannot do anything else with your account.</li>
           <li>This ends after 14 days. You can cancel it before that.</li>
@@ -79,7 +81,8 @@ const gitHub = user.connections.github
 
         <p class="rounded-md border border-yellow-300 bg-yellow-100 p-3 text-sm text-yellow-800">
           Only approve this if you are working with this agent now. Agents
-          choose their own names. If someone sent you this link, close the page.
+          choose their own name and address. If someone sent you this link,
+          close the page.
         </p>
 
         {gitHub ? (

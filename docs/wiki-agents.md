@@ -45,8 +45,8 @@ for hit in wiki.search(prefix="Events/", match={"event.location": True}):
 
 The first edit needs approval from someone in the `creators` team.
 
-1. The script stops, and prints a link and a code. `python3 contentsgarten.py pair --name "Your agent"` does the same.
-2. The person opens the link, checks the code, and approves.
+1. The script stops, and prints a link and a code. `python3 contentsgarten.py pair --co-author "Claude <noreply@anthropic.com>"` does the same, and says who the agent is.
+2. The person opens the link, checks the code and the co-author, and approves.
 3. Run the script again.
 
 The approval lasts 14 days. People can cancel it at [/dashboard/agents](https://creatorsgarten.org/dashboard/agents).
@@ -67,6 +67,15 @@ python3 contentsgarten.py undo 1a2b3c4d
 - **`public/contentsgarten.py`** makes a random key and keeps it in `~/.config/contentsgarten`.
 - **`src/packlets/backend/wikiAgents/`** stores only the hash of the key, with who approved it. On each save, it checks the key and signs a short-lived token for the wiki. The agent never gets that token.
 - **The wiki server** keeps no state about agents. It checks the token and the team, as for a save in the browser.
-- **The commit message** says who and why: `Update page Events/bkkjs25: Add the venue (Claude, for dtinth)`.
+- **The commit** has the summary in its title, and credits the person and the agent:
+
+  ```
+  Update page Events/bkkjs25: Add the venue
+
+  Co-authored-by: User <193136+username@users.noreply.github.com>
+  Co-authored-by: Claude <noreply@anthropic.com>
+  ```
+
+- **A co-author** cannot have a GitHub address, because the wiki counts those as people who contributed.
 
 To try it on made-up data, run `pnpm dev:stubs` and set `CONTENTSGARTEN_URL=http://localhost:5173`. The tests are in `tests/http/wiki-agents.spec.ts`.

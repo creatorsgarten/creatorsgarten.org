@@ -25,14 +25,20 @@ interface StoredFile {
 interface Commit {
   path: string
   message: string
+  /** GitHub login of the person who saved */
+  user?: string
+  coAuthor?: string
 }
 
 /**
- * The live wiki adds the summary of a save to the commit message, but the
- * version of `contentsgarten` on npm does not know summaries yet. Until we
- * install one that does (`PUT /page` takes a `summary`), do the same here.
+ * The live wiki adds the summary and the co-author of a save to the commit, but
+ * the version of `contentsgarten` on npm does not know them yet. Until we
+ * install one that does (see the body of `PUT /page`), do the same here.
  */
-const sentSummary = new AsyncLocalStorage<string | undefined>()
+const sentDetails = new AsyncLocalStorage<{
+  summary?: string
+  coAuthor?: string
+}>()
 
 export async function createWikiStub(options: {
   /** Folder with the initial `<PageRef>.md` files. It is never written to. */
@@ -90,8 +96,8 @@ export async function createWikiStub(options: {
   const handleRequest = handleContentsgartenRestRequest(wiki, pathname)
   const handle = async (request: Request) => {
     if (request.method !== 'PUT') return handleRequest(request)
-    const { summary } = await request.clone().json()
-    return sentSummary.run(summary, () => handleRequest(request))
+    const details = await request.clone().json()
+    return sentDetails.run(details, () => handleRequest(request))
   }
 
   // Search reads the page database, which the engine fills when it loads a page.
@@ -181,13 +187,15 @@ function createStorage(
         authors: [...(existing?.authors ?? []), ...(userId ? [userId] : [])],
       }
       files.set(filePath, file)
-      const summary = sentSummary.getStore()
+      const { summary, coAuthor } = sentDetails.getStore() ?? {}
       commits.push({
         path: filePath,
         message:
           summary && !message.includes(summary)
             ? `${message}: ${summary}`
             : message,
+        user: findLogins(userId ? [userId] : [])[0],
+        coAuthor,
       })
       return {
         revision: getRevision(content),

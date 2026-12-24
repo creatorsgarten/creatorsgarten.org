@@ -28,13 +28,18 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
 export const requestAccessSchema = z.object({
   keyHash: z.string().regex(/^[0-9a-f]{64}$/, 'Must be a SHA-256 hash in hex'),
-  // Goes into commit messages, so it must not be able to add lines to them.
-  agentName: z
-    .string()
+  // Goes into commit messages as it is. The wiki has the same rules.
+  coAuthor: z
+    .string('Send a `coAuthor`. Your contentsgarten.py may be an old copy')
     .trim()
+    .max(120)
     .regex(
-      /^[\p{L}\p{M}\p{N} ._()/+-]{1,40}$/u,
-      'Must have 1 to 40 letters, digits, spaces or ._()/+-'
+      /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} ._()/+-]* <[\w.+-]+@[\w-]+(\.[\w-]+)+>$/u,
+      'The co-author must look like: Claude <noreply@anthropic.com>'
+    )
+    .refine(
+      coAuthor => !/github\.com>$/i.test(coAuthor),
+      'The co-author must not have a GitHub address, because those credit a person'
     ),
 })
 
@@ -55,7 +60,7 @@ export async function requestAccess(
   const expiresAt = new Date(now + REQUEST_LIFETIME)
   await collections.wikiAgentKeys.insertOne({
     _id: input.keyHash,
-    agentName: input.agentName,
+    coAuthor: input.coAuthor,
     code,
     createdAt: new Date(now),
     expiresAt,
@@ -66,6 +71,11 @@ export async function requestAccess(
     expiresAt: expiresAt.toISOString(),
   }
 }
+
+/** Older keys only have a name, so add the address that belongs to it. */
+const getCoAuthor = ({ coAuthor, agentName }: WikiAgentKey) =>
+  coAuthor ??
+  `${agentName} <noreply@${agentName === 'Claude' ? 'anthropic.com' : 'creatorsgarten.org'}>`
 
 const findRequest = (code: string) => ({
   code,
@@ -86,7 +96,7 @@ export async function getRequest(user: AuthenticatedUser | null, code: string) {
   const request = await collections.wikiAgentKeys.findOne(findRequest(code))
   if (!request) throw noSuchRequest()
   return {
-    agentName: request.agentName,
+    coAuthor: getCoAuthor(request),
     createdAt: request.createdAt.toISOString(),
   }
 }
@@ -144,7 +154,7 @@ export async function listAgents(user: AuthenticatedUser | null) {
     .toArray()
   return keys.map(key => ({
     id: key._id,
-    agentName: key.agentName,
+    coAuthor: getCoAuthor(key),
     approvedAt: key.approvedAt!.toISOString(),
     expiresAt: key.expiresAt.toISOString(),
     lastUsedAt: key.lastUsedAt?.toISOString() ?? null,
@@ -165,8 +175,8 @@ export async function getKeyStatus(key: string | undefined) {
   if (!found) return { status: 'unknown' as const }
   const expiresAt = found.expiresAt.toISOString()
   return found.user
-    ? { status: 'approved' as const, agentName: found.agentName, expiresAt }
-    : { status: 'pending' as const, agentName: found.agentName, expiresAt }
+    ? { status: 'approved' as const, expiresAt }
+    : { status: 'pending' as const, expiresAt }
 }
 
 /** Resolves a key to the agent, and the person it works for. */
@@ -184,7 +194,7 @@ export async function authenticateAgent(key: string | undefined) {
     { _id: found._id },
     { $set: { lastUsedAt: new Date() } }
   )
-  return { agentName: found.agentName, user: toAuthenticatedUser(userDoc) }
+  return { coAuthor: getCoAuthor(found), user: toAuthenticatedUser(userDoc) }
 }
 
 async function findKey(key: string | undefined): Promise<WikiAgentKey | null> {

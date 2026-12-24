@@ -5,6 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { newPageRef, signInAs } from '../helpers.ts'
 
+const coAuthor = 'Test agent <agent@example.com>'
+
 /** Each test is an agent on its own machine, running the real Python file. */
 class Agent {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'wiki-agent-'))
@@ -23,7 +25,7 @@ class Agent {
         PYTHONDONTWRITEBYTECODE: '1',
         CONTENTSGARTEN_URL: this.url,
         CONTENTSGARTEN_HOME: this.home,
-        CONTENTSGARTEN_AGENT: 'Test agent',
+        CONTENTSGARTEN_CO_AUTHOR: coAuthor,
       },
     })
     return { ok: result.status === 0, output: result.stdout + result.stderr }
@@ -100,7 +102,7 @@ test('an agent pairs, creates a page, changes it, and undoes that', async ({
 
   await signInAs(request, 'mali')
   const html = await (await request.get(link)).text()
-  expect(html).toContain('Test agent')
+  expect(html).toContain('Test agent &lt;agent@example.com&gt;')
   expect(html).toContain(code)
   await approve(request, link)
 
@@ -120,11 +122,14 @@ test('an agent pairs, creates a page, changes it, and undoes that', async ({
   const undone = agent.cli('undo', undoCommand(changed.output))
   expect(undone.output).toContain('-Noodles\n+TBA')
   expect(await (await request.get(url)).text()).toContain('TBA')
-  expect(await history(request, pageRef)).toEqual([
-    `Update page ${pageRef}: Plan lunch (Test agent, for stub-mali)`,
-    `Update page ${pageRef}: Add the menu (Test agent, for stub-mali)`,
-    `Update page ${pageRef}: Undo: Add the menu (Test agent, for stub-mali)`,
-  ])
+  expect(await history(request, pageRef)).toEqual(
+    ['Plan lunch', 'Add the menu', 'Undo: Add the menu'].map(summary => ({
+      path: `wiki/${pageRef}.md`,
+      message: `Update page ${pageRef}: ${summary}`,
+      user: 'stub-mali',
+      coAuthor,
+    }))
+  )
   expect(agent.cli('undo').output).toContain('Add the menu')
 })
 
@@ -250,7 +255,7 @@ test('cancelling stops the agent at once', async ({ request }) => {
   const { key } = Object.values<{ key: string }>(
     JSON.parse(fs.readFileSync(path.join(agent.home, 'keys.json'), 'utf8'))
   )[0]
-  expect(html).toContain('Test agent')
+  expect(html).toContain('Test agent &lt;agent@example.com&gt;')
   expect(html).not.toContain(key)
   const { createHash } = await import('node:crypto')
   const id = createHash('sha256').update(key).digest('hex')
@@ -356,13 +361,26 @@ test.describe('approving', () => {
   })
 })
 
-test('names and summaries cannot add lines to a commit', async ({
-  request,
-}) => {
-  const asked = await request.post('/api/backend/wikiAgents/requestAccess', {
-    data: { keyHash: 'a'.repeat(64), agentName: 'A\nCo-authored-by: B' },
-  })
-  expect(asked.status()).toBe(422)
+test('an agent has to say who it is, without posing as a GitHub user', () => {
+  const nobody = agent.cli('pair', '--co-author', 'Test agent')
+  expect(nobody.output).toContain('must look like: Claude <noreply@')
+  for (const forged of [
+    'X <1+someone@users.noreply.github.com>',
+    'X <x@example.com>\nCo-authored-by: Y <y@example.com>',
+    'X <x@example.com> <y@example.com>',
+  ]) {
+    expect(agent.cli('pair', '--co-author', forged).ok).toBe(false)
+  }
+
+  // A new name needs a new request, because the person approves the name too.
+  const first = agent.requestAccess()
+  expect(agent.requestAccess()).toBe(first)
+  const renamed = agent.cli('pair', '--co-author', 'Other <other@example.com>')
+  expect(renamed.output).toContain('Other <other@example.com> needs')
+  expect(renamed.output).not.toContain(first)
+})
+
+test('a summary cannot add lines to a commit', async ({ request }) => {
   const saved = await request.post('/api/backend/wikiAgents/savePage', {
     data: { pageRef: newPageRef(), content: '', summary: 'A\nB' },
   })

@@ -29,10 +29,14 @@ Before the first edit, a person has to let you in. Your script stops and prints
 a link. Show the link and the code to the person you work for. After they
 approve, run your script again. The approval lasts 14 days.
 
-    python3 contentsgarten.py pair --name "Claude"   print the link
-    python3 contentsgarten.py pair --wait            wait for the approval
-    python3 contentsgarten.py undo                   list your recent edits
-    python3 contentsgarten.py undo <id>              undo one of them
+    python3 contentsgarten.py pair --co-author "Claude <noreply@anthropic.com>"
+                                          print the link
+    python3 contentsgarten.py pair --wait wait for the approval
+    python3 contentsgarten.py undo        list your recent edits
+    python3 contentsgarten.py undo <id>   undo one of them
+
+The co-author is you. Each edit credits you next to the person, in the same way
+as `Co-authored-by` in a Git commit.
 
 Please write summaries for people: say what changed and why. How the wiki works:
 https://github.com/creatorsgarten/creatorsgarten.org/blob/main/docs/wiki-guide.md
@@ -213,18 +217,28 @@ class Wiki:
 
     # --- Pair ----------------------------------------------------------------
 
-    def pair(self, name=None, wait=False):
+    def pair(self, co_author=None, wait=False):
         """Asks for access. Returns whether a person has approved it."""
+        co_author = co_author or _guess_co_author()
         entry = self._load_keys().get(self.url)
         status = self._status(entry)
-        if status == "unknown" or (status == "pending" and _expired(entry)):
-            entry = self._request_access(name or _guess_agent_name())
+        if status == "pending" and (
+            _expired(entry) or co_author not in (None, entry.get("co_author"))
+        ):
+            status = "unknown"
+        if status == "unknown":
+            if not co_author:
+                raise NotPaired(
+                    "Say who you are first, so that your edits can credit you:\n"
+                    '  python3 contentsgarten.py pair --co-author "Name <email>"'
+                )
+            entry = self._request_access(co_author)
             status = "pending"
         if status == "approved":
             return True
 
         _say(
-            f"\n{entry['name']} needs your approval to edit the wiki.\n\n"
+            f"\n{entry['co_author']} needs your approval to edit the wiki.\n\n"
             f"  1. Open {entry['link']}\n"
             f"  2. Check that the page shows the code {entry['code']}\n"
             "  3. Approve it within 15 minutes\n"
@@ -246,15 +260,15 @@ class Wiki:
             "above to the person you work for. After they approve, run this again."
         )
 
-    def _request_access(self, name):
+    def _request_access(self, co_author):
         key = "cgw_" + secrets.token_urlsafe(32)
         key_hash = hashlib.sha256(key.encode()).hexdigest()
         request = self._call(
-            "POST", "requestAccess", {"keyHash": key_hash, "agentName": name}
+            "POST", "requestAccess", {"keyHash": key_hash, "coAuthor": co_author}
         )
         entry = {
             "key": key,
-            "name": name,
+            "co_author": co_author,
             "code": request["code"],
             "link": self.url + request["path"],
             "requested": time.time(),
@@ -345,10 +359,10 @@ def _expired(entry):
     return time.time() > entry["requested"] + 14 * 60
 
 
-def _guess_agent_name():
-    if os.environ.get("CONTENTSGARTEN_AGENT"):
-        return os.environ["CONTENTSGARTEN_AGENT"]
-    return "Claude" if os.environ.get("CLAUDECODE") else "Unnamed agent"
+def _guess_co_author():
+    if os.environ.get("CONTENTSGARTEN_CO_AUTHOR"):
+        return os.environ["CONTENTSGARTEN_CO_AUTHOR"]
+    return "Claude <noreply@anthropic.com>" if os.environ.get("CLAUDECODE") else None
 
 
 def _history_url(ref):
@@ -385,7 +399,7 @@ def main():
     )
     commands = parser.add_subparsers(dest="command")
     pair = commands.add_parser("pair", help="ask a person for access")
-    pair.add_argument("--name", help="who you are, for example Claude")
+    pair.add_argument("--co-author", help='who you are, as "Name <email>"')
     pair.add_argument("--wait", action="store_true", help="wait for the approval")
     undo = commands.add_parser("undo", help="undo an edit from this machine")
     undo.add_argument("id", nargs="?")
@@ -393,7 +407,7 @@ def main():
 
     try:
         if args.command == "pair":
-            if wiki.pair(name=args.name, wait=args.wait):
+            if wiki.pair(co_author=args.co_author, wait=args.wait):
                 _say("Paired. You can edit the wiki.")
             elif args.wait:
                 sys.exit("Nobody approved it in time.")

@@ -7,7 +7,10 @@ import type { ObjectId } from 'mongodb'
 export type WikiAgentKey = {
   /** SHA-256 of the key, in hex. The key itself is never stored. */
   _id: string
-  agentName: string
+  /** Credited in commits, for example `Claude <noreply@anthropic.com>` */
+  coAuthor?: string
+  /** Only in keys from before `coAuthor`. The last one expires in January 2027. */
+  agentName?: string
   createdAt: Date
   expiresAt: Date
 

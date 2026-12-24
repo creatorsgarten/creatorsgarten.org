@@ -69,9 +69,8 @@ export async function savePage(
   key: string | undefined,
   input: z.infer<typeof savePageSchema>
 ) {
-  const { agentName, user } = await authenticateAgent(key)
-  const gitHub = user.connections.github
-  if (!gitHub) {
+  const { coAuthor, user } = await authenticateAgent(key)
+  if (!user.connections.github) {
     throw new ApiError({
       code: 'FORBIDDEN',
       message: `${user.name} has no GitHub account connected to the site`,
@@ -101,7 +100,8 @@ export async function savePage(
       pageRef,
       newContent: input.content,
       oldRevision: input.oldRevision,
-      summary: `${input.summary} (${agentName}, for ${gitHub.username})`,
+      summary: input.summary,
+      coAuthor,
     })
     .catch(error => {
       throw toApiError(error)

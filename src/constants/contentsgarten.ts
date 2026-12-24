@@ -101,6 +101,8 @@ export const contentsgarten = (authorizationToken?: string) => {
         oldRevision?: string
         /** One line about the change, for the commit message. */
         summary?: string
+        /** Credited next to the user, as `Name <email>`. */
+        coAuthor?: string
       }) =>
         unwrap(
           c.PUT('/page', {
@@ -109,6 +111,7 @@ export const contentsgarten = (authorizationToken?: string) => {
               newContent: input.newContent,
               oldRevision: input.oldRevision,
               summary: input.summary,
+              coAuthor: input.coAuthor,
             },
           })
         ),
