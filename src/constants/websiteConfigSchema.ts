@@ -9,7 +9,7 @@ const announcementSchema = z.object({
 })
 
 export const websiteConfigSchema = z.object({
-  announcements: z.record(announcementSchema),
+  announcements: z.record(z.string(), announcementSchema),
   featureFlags: z.object({
     deviceAuthorization: z
       .boolean()
