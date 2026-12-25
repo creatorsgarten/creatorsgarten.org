@@ -28,6 +28,8 @@ interface Commit {
   /** GitHub login of the person who saved */
   user?: string
   coAuthor?: string
+  /** Whether the wiki went by an edit token, and did not check the team. */
+  editToken?: boolean
 }
 
 /**
@@ -38,6 +40,7 @@ interface Commit {
 const sentDetails = new AsyncLocalStorage<{
   summary?: string
   coAuthor?: string
+  editToken?: boolean
 }>()
 
 const samplePerf = [
@@ -91,20 +94,34 @@ export async function createWikiStub(options: {
         team === 'creatorsgarten/creators' &&
         Boolean(findAccount(userId)?.isCreator),
     },
-    authorizer: async ({ gitHub, user }) =>
-      (await gitHub.isUserInTeam(user, 'creatorsgarten', 'creators'))
+    authorizer: async ({ gitHub, user, claims }) => {
+      // Same rule as the live wiki: a token that is only for the wiki, and says
+      // that this person may edit. The team check is for the older tokens.
+      const { iss, aud, scope } = claims as jwt.JwtPayload
+      if (
+        iss === 'https://creatorsgarten.org' &&
+        aud === 'https://wiki.creatorsgarten.org' &&
+        scope === 'wiki:edit'
+      ) {
+        const details = sentDetails.getStore()
+        if (details) details.editToken = true
+        return { granted: true }
+      }
+      return (await gitHub.isUserInTeam(user, 'creatorsgarten', 'creators'))
         ? { granted: true }
         : {
             granted: false,
             reason:
               'You should be in the "creators" team to edit the wiki. To join, submit a PR to https://github.com/creatorsgarten/configuration/blob/main/index.ts',
-          },
+          }
+    },
   })
   const { pathname } = new URL(options.baseUrl)
   const handleRequest = handleContentsgartenRestRequest(wiki, pathname)
   const handle = async (request: Request) => {
     if (request.method !== 'PUT') return handleRequest(request)
-    const details = await request.clone().json()
+    const { summary, coAuthor } = await request.clone().json()
+    const details = { summary, coAuthor }
     const response = await sentDetails.run(details, () =>
       handleRequest(request)
     )
@@ -199,7 +216,7 @@ function createStorage(
         authors: [...(existing?.authors ?? []), ...(userId ? [userId] : [])],
       }
       files.set(filePath, file)
-      const { summary, coAuthor } = sentDetails.getStore() ?? {}
+      const { summary, coAuthor, editToken } = sentDetails.getStore() ?? {}
       commits.push({
         path: filePath,
         message:
@@ -208,6 +225,7 @@ function createStorage(
             : message,
         user: findLogins(userId ? [userId] : [])[0],
         coAuthor,
+        editToken,
       })
       return {
         revision: getRevision(content),

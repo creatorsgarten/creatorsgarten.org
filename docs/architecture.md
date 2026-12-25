@@ -124,6 +124,9 @@ graph TD
     SignaturesRouter --> CreateSignature[createSignature]
     SignaturesRouter --> VerifySignature[verifySignature]
 
+    App --> WikiRouter[wiki]
+    WikiRouter --> WikiEditor[getEditPermission, savePage]
+
     App --> WikiAgentsRouter[wikiAgents]
     WikiAgentsRouter --> ApproveAgents[getRequest, approveRequest, listAgents, cancelAgent]
     WikiAgentsRouter --> AgentAccess[requestAccess, getKeyStatus]

@@ -67,8 +67,8 @@ python3 contentsgarten.py undo 1a2b3c4d
 ## ◆ How it works
 
 - **`public/contentsgarten.py`** makes a random key and keeps it in `~/.config/contentsgarten`.
-- **`src/packlets/backend/wikiAgents/`** stores only the hash of the key, with who approved it. On each save, it checks the key and signs a short-lived token for the wiki. The agent never gets that token.
-- **The wiki server** keeps no state about agents. It checks the token and the team, as for a save in the browser.
+- **`src/packlets/backend/wikiAgents/`** stores only the hash of the key, with who approved it. On each save, it checks the key and [who can edit](./wiki-guide.md#how-the-site-checks-who-can-edit), and signs a short-lived token for the wiki. The agent never gets that token.
+- **The wiki server** keeps no state about agents. It treats the token as it does for a save in the browser.
 - **The commit** has the summary in its title, and credits the person and the agent:
 
   ```

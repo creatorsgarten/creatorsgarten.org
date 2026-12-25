@@ -122,7 +122,7 @@ test('an agent pairs, creates a page, changes it, and undoes that', async ({
   const undone = agent.cli('undo', undoCommand(changed.output))
   expect(undone.output).toContain('-Noodles\n+TBA')
   expect(await (await request.get(url)).text()).toContain('TBA')
-  expect(await history(request, pageRef)).toEqual(
+  expect(await history(request, pageRef)).toMatchObject(
     ['Plan lunch', 'Add the menu', 'Undo: Add the menu'].map(summary => ({
       path: `wiki/${pageRef}.md`,
       message: `Update page ${pageRef}: ${summary}`,
@@ -217,6 +217,11 @@ os.environ["CONTENTSGARTEN_TIMINGS"] = "1"
 with wiki.page("${pageRef}", summary="Try something") as page:
     page.content = "Two"`)
   expect(output).toMatch(/\d ms  read\n/)
+  if (test.info().project.name === 'http') {
+    expect(output).toMatch(/\d ms  check team\n/)
+  } else {
+    expect(output).not.toContain('check team')
+  }
   expect(output).toContain('1500 ms  save: putFile')
   expect(output).toMatch(/\d ms  first view: /)
   expect(output).not.toContain('member')

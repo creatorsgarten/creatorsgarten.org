@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const page = { content: '', revision: 'r1' }
 const updateWiki = vi.hoisted(() => vi.fn())
 vi.mock('./updateWiki', () => ({ updateWiki }))
-vi.mock('../getContentsgarten', () => ({
-  getContentsgarten: () => ({
+vi.mock('$constants/contentsgarten', () => ({
+  contentsgarten: () => ({
     view: { query: async () => ({ file: page }) },
   }),
 }))

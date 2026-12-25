@@ -1,9 +1,10 @@
 ---
 import { InfoBox } from '$components/infoBox'
 import RequirementsList from '$components/requirementsList.astro'
-import { getContentsgarten } from '$functions/getContentsgarten'
+import { contentsgarten } from '$constants/contentsgarten'
 import { getEditRequirements } from '$functions/getEditRequirements'
 import { parseFrontMatter } from '$functions/parseFrontMatter'
+import { getEditPermission } from '$functions/wiki/getEditPermission'
 
 export interface Props {
   username: string
@@ -29,15 +30,12 @@ let profileData = {
 }
 
 // Check if user has edit permissions for wiki
-const wiki = getContentsgarten(Astro)
 let editPermission = { granted: false, reason: 'Unknown error' }
 
 // Get wiki profile data for the user and check edit permissions
 try {
   // Check edit permission - assume user is already logged in
-  const permissionCheck = await wiki.getEditPermission.query({
-    pageRef,
-  })
+  const permissionCheck = await getEditPermission(pageRef, Astro)
 
   editPermission = {
     granted: permissionCheck.granted,
@@ -45,7 +43,7 @@ try {
   }
 
   // Get profile data
-  const wikiPage = await wiki.search.query({
+  const wikiPage = await contentsgarten().search.query({
     pageRef: [pageRef],
   })
   const result = wikiPage.results[0]?.frontMatter

@@ -5,9 +5,11 @@
  * To stub another service, add its origin and answer with the smallest response
  * that the calling code reads.
  */
+import jwt from 'jsonwebtoken'
 import fs from 'node:fs'
 import {
   gitHubAccounts,
+  type GitHubAccount,
   isGitHubAccountKey,
   isPersonKey,
   people,
@@ -82,7 +84,32 @@ const anyImage: Handler = () =>
     { headers: { 'content-type': 'image/jpeg' } }
   )
 
+/** What a GitHub App uses to find out who is in the "creators" team. */
+function gitHubApp(request: Request, url: URL, publicKey: string) {
+  const token = bearer(request)
+  if (url.pathname.endsWith('/members')) {
+    if (token !== 'installation-token') return notFound()
+    const page = Number(url.searchParams.get('page') ?? 1)
+    const perPage = Number(url.searchParams.get('per_page') ?? 30)
+    const members = Object.values<GitHubAccount>(gitHubAccounts)
+      .filter(account => account.isCreator)
+      .map(({ id, login }) => ({ id, login }))
+    return Response.json(members.slice((page - 1) * perPage, page * perPage))
+  }
+  try {
+    jwt.verify(token, publicKey, { algorithms: ['RS256'], issuer: '1' })
+  } catch {
+    return Response.json({ message: 'Bad credentials' }, { status: 401 })
+  }
+  return Response.json(
+    url.pathname.endsWith('/installation')
+      ? { id: 1 }
+      : { token: 'installation-token' }
+  )
+}
+
 export function createServices(options: {
+  gitHubAppPublicKey: string
   /** Requests that would have notified someone, kept so tests can read them. */
   outbox: { service: string; body: unknown }[]
 }): Record<string, Handler> {
@@ -95,6 +122,15 @@ export function createServices(options: {
         ? exchangeCode(request)
         : notFound(),
     'https://api.github.com': (request, url) => {
+      if (
+        [
+          '/orgs/creatorsgarten/installation',
+          '/app/installations/1/access_tokens',
+          '/orgs/creatorsgarten/teams/creators/members',
+        ].includes(url.pathname)
+      ) {
+        return gitHubApp(request, url, options.gitHubAppPublicKey)
+      }
       const key = bearer(request)
       if (url.pathname !== '/user' || !isGitHubAccountKey(key)) {
         return notFound()

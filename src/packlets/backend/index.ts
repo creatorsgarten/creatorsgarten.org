@@ -37,6 +37,11 @@ import { verifySignature } from './signatures/verifySignature'
 import { generateCloudinarySignature } from './uploads/generateCloudinarySignature'
 import { getProfilePictureUrl } from './users/getProfilePictureUrl'
 import { getPublicProfile, getPublicProfiles } from './users/getPublicProfile'
+import {
+  getEditPermission,
+  saveEditedPage,
+  saveEditedPageSchema,
+} from './wiki/editor'
 import { parseInput } from './wikiAgents/parseInput'
 import {
   approvalMessage,
@@ -416,6 +421,18 @@ export const app = new Elysia()
       }
       return joinWorkingGroup(body.inviteKey, user)
     }
+  )
+
+  .get(
+    '/wiki/getEditPermission',
+    { query: z.object({ pageRef: z.string() }) },
+    ({ authToken, query }) => getEditPermission(authToken, query.pageRef)
+  )
+
+  .post(
+    '/wiki/savePage',
+    { body: saveEditedPageSchema },
+    ({ authToken, body }) => saveEditedPage(authToken, body)
   )
 
   // For the person whose agents they are

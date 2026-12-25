@@ -2,6 +2,18 @@ import type { PlaywrightTestConfig } from '@playwright/test'
 import { devices } from '@playwright/test'
 
 const targetedPort = process.env.PORT ? Number(process.env.PORT) : 3000
+const noAppPort = targetedPort + 1
+
+const startStubs = (port: number, env: Record<string, string> = {}) => ({
+  // Start Node directly, not through `pnpm dev:stubs`. Since pnpm 12.6,
+  // scripts run in their own process group. Playwright stops the server by
+  // killing the group it started, so the server survives, keeps the output
+  // pipe open, and Playwright waits for it forever.
+  command: 'node stubs/dev.ts',
+  env: { PORT: String(port), ...env },
+  url: `http://localhost:${port}/__stubs`,
+  reuseExistingServer: !process.env.CI,
+})
 
 /**
  * Read environment variables from file.
@@ -55,6 +67,13 @@ const config: PlaywrightTestConfig = {
     {
       name: 'http',
       testDir: './tests/http',
+    },
+    /* Saving when the site has no GitHub App, so the wiki checks the team. */
+    {
+      name: 'http-no-app',
+      testDir: './tests/http',
+      testMatch: /wiki-.*\.spec\.ts/,
+      use: { baseURL: `http://localhost:${noAppPort}` },
     },
     {
       name: 'chromium',
@@ -111,16 +130,10 @@ const config: PlaywrightTestConfig = {
   // outputDir: 'test-results/',
 
   /* The site runs on stubs, never on production. See docs/stubs.md. */
-  webServer: {
-    // Start Node directly, not through `pnpm dev:stubs`. Since pnpm 12.6,
-    // scripts run in their own process group. Playwright stops the server by
-    // killing the group it started, so the server survives, keeps the output
-    // pipe open, and Playwright waits for it forever.
-    command: 'node stubs/dev.ts',
-    env: { PORT: String(targetedPort) },
-    url: `http://localhost:${targetedPort}/__stubs`,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    startStubs(targetedPort),
+    startStubs(noAppPort, { STUBS_GITHUB_APP: 'off' }),
+  ],
 }
 
 export default config

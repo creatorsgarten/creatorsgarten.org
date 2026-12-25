@@ -67,6 +67,18 @@ export default defineConfig({
         access: 'secret',
       }),
 
+      // Reads who is in the "creators" team. Without these, the wiki asks.
+      GITHUB_APP_ID: envField.string({
+        context: 'server',
+        access: 'secret',
+        optional: true,
+      }),
+      GITHUB_APP_PRIVATE_KEY: envField.string({
+        context: 'server',
+        access: 'secret',
+        optional: true,
+      }),
+
       // Google
       GOOGLE_CLIENT_ID: envField.string({
         context: 'server',

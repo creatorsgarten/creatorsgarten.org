@@ -1,5 +1,5 @@
 ---
-import { getContentsgarten } from '$functions/getContentsgarten'
+import { getEditPermission } from '$functions/wiki/getEditPermission'
 import { EditorTextarea } from './editorTextarea'
 import NotEditableReason from './notEditableReason.astro'
 
@@ -14,11 +14,8 @@ export interface Props {
 
 const { pageRef, file } = Astro.props
 
-const wiki = getContentsgarten(Astro)
 const editable = Astro.cookies.get('authgarten')?.value
-  ? await wiki.getEditPermission.query({
-      pageRef,
-    })
+  ? await getEditPermission(pageRef, Astro)
   : {
       granted: false,
       reason: "You're not logged in",

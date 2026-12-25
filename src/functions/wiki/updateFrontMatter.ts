@@ -1,4 +1,4 @@
-import { getContentsgarten } from '../getContentsgarten'
+import { contentsgarten } from '$constants/contentsgarten'
 import prettier from '@prettier/sync'
 import { updateWiki } from './updateWiki'
 import matter from 'gray-matter'
@@ -28,11 +28,8 @@ export async function updateFrontMatter(
   Astro: AstroGlobal
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // Get contentsgarten client
-    const wiki = getContentsgarten(Astro)
-
     // Get current page content
-    const wikiPage = await wiki.view.query({
+    const wikiPage = await contentsgarten().view.query({
       pageRef,
       withFile: true,
       revalidate: true,

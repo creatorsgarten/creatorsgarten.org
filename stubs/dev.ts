@@ -23,6 +23,9 @@ const contentDir = path.resolve(
   process.env.STUBS_WIKI_DIR || path.join(root, 'stubs/wiki')
 )
 
+// Without its GitHub App, the site leaves the team check to the wiki.
+const hasGitHubApp = process.env.STUBS_GITHUB_APP !== 'off'
+
 // Astro copies the whole environment into a module in development. Keep only
 // what programs need to run, so your own secrets and settings stay out.
 const keep =
@@ -31,11 +34,14 @@ for (const key of Object.keys(process.env)) {
   if (!keep.test(key)) delete process.env[key]
 }
 
-const { privateKey, publicKey } = generateKeyPairSync('rsa', {
-  modulusLength: 2048,
-  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-  publicKeyEncoding: { type: 'spki', format: 'pem' },
-})
+const createKeyPair = () =>
+  generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+  })
+const { privateKey, publicKey } = createKeyPair()
+const gitHubApp = createKeyPair()
 const mongo = await startMongoStub({ users: seedUsers() })
 const wikiOrigin = 'https://wiki.stubs.test'
 const csrfSecret = 'stub-csrf-secret'
@@ -57,6 +63,12 @@ Object.assign(process.env, {
   G0_HOSTNAME: 'https://garden-gate.stubs.test',
   G0_CREDENTIALS: 'stub',
   RIFFY_API_CREDENTIALS: 'stub',
+  ...(hasGitHubApp && {
+    GITHUB_APP_ID: '1',
+    GITHUB_APP_PRIVATE_KEY: Buffer.from(gitHubApp.privateKey).toString(
+      'base64'
+    ),
+  }),
   ...Object.fromEntries(
     ['EVENTPOP', 'GITHUB', 'DISCORD', 'GOOGLE'].flatMap(provider => [
       [`${provider}_CLIENT_ID`, 'stub'],
@@ -71,13 +83,17 @@ const wiki = await createWikiStub({
   baseUrl: `${wikiOrigin}/api/wiki`,
   publicKey,
 })
-isolateNetwork({ ...createServices({ outbox }), [wikiOrigin]: wiki.handle })
+isolateNetwork({
+  ...createServices({ outbox, gitHubAppPublicKey: gitHubApp.publicKey }),
+  [wikiOrigin]: wiki.handle,
+})
 
 await dev({
   root,
   server: { port },
   vite: {
-    cacheDir: 'node_modules/.vite-stubs',
+    // The tests run two of these servers at the same time.
+    cacheDir: `node_modules/.vite-stubs${hasGitHubApp ? '' : '-no-app'}`,
     server: { strictPort: true },
     plugins: [
       stubsPlugin({

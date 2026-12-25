@@ -1,5 +1,5 @@
 /** The wiki, as agents see it. */
-import { contentsgarten, ContentsgartenError } from '$constants/contentsgarten'
+import { contentsgarten } from '$constants/contentsgarten'
 import { parseFrontMatter } from '$functions/parseFrontMatter'
 import { timeRequest, type Timing } from '$functions/wiki/saveTimings'
 import { saveWikiPage } from '$functions/wiki/saveWikiPage'
@@ -7,6 +7,8 @@ import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 import { ApiError } from '../apiError'
 import { mintIdToken } from '../auth/mintIdToken'
+import { getEditAccess } from '../wiki/getEditAccess'
+import { changedMeanwhile, toWikiApiError } from '../wiki/toWikiApiError'
 import { authenticateAgent } from './keys'
 
 // Same as in Contentsgarten
@@ -80,24 +82,31 @@ export async function savePage(
     })
   }
 
-  // The wiki trusts tokens from this site. The agent never gets to see it,
-  // because it would also work elsewhere.
-  const { idToken } = await mintIdToken(
-    user,
-    'https://wiki.creatorsgarten.org',
-    undefined,
-    []
-  )
-  const wiki = contentsgarten(idToken)
+  const timings: Timing[] = []
+  const access = await getEditAccess(user, timings)
+  if (access.granted === false) {
+    throw new ApiError({ code: 'FORBIDDEN', message: access.reason })
+  }
+
+  // The wiki trusts tokens from this site. The agent never gets to see them.
+  const token =
+    access.granted === true
+      ? access.token
+      : (
+          await mintIdToken(
+            user,
+            'https://wiki.creatorsgarten.org',
+            undefined,
+            []
+          )
+        ).idToken
+  const wiki = contentsgarten(token)
   const { pageRef } = input
 
-  const timings: Timing[] = []
-  const before = await timeRequest(
-    timings,
-    'read',
-    wiki.view.query({ pageRef, revalidate: true, render: true })
-  )
-  if (before.file?.revision !== input.oldRevision) throw changedMeanwhile()
+  const reading = readLinksBefore(input, timings, access.granted === 'ask-wiki')
+  // A failed save must not leave this behind as an unhandled error.
+  reading.catch(() => {})
+  if (access.granted === 'ask-wiki') await reading
 
   const saved = await saveWikiPage(wiki, {
     pageRef,
@@ -106,14 +115,14 @@ export async function savePage(
     summary: input.summary,
     coAuthor,
   }).catch(error => {
-    throw toApiError(error)
+    throw toWikiApiError(error)
   })
   timings.push(...saved.timings)
 
   // The page is saved. From here on, nothing may make this look like a failure.
   const warnings = await getWarnings(
     pageRef,
-    findPageLinks(before.rendered?.html),
+    await reading.catch(() => new Set<string>()),
     timings
   ).catch(error => {
     console.error('Unable to check the saved page:', error)
@@ -127,24 +136,27 @@ export async function savePage(
   }
 }
 
-const changedMeanwhile = () =>
-  new ApiError({
-    code: 'CONFLICT',
-    message: 'The page has changed since you read it',
-  })
-
-function toApiError(error: unknown) {
-  if (!(error instanceof ContentsgartenError)) return error
-  if (error.status === 409) return changedMeanwhile()
-  const { error: message } = (error.body ?? {}) as { error?: unknown }
-  if (error.status === 403 && typeof message === 'string') {
-    return new ApiError({ code: 'FORBIDDEN', message })
-  }
-  console.error(error)
-  return new ApiError({
-    code: 'INTERNAL_SERVER_ERROR',
-    message: `The wiki answered with an error (${error.status}). Check the page before you try again, because the change may be saved`,
-  })
+/**
+ * Finds what the page links to before the save. It does not have to be done
+ * first: GitHub refuses a save that is based on an older version.
+ */
+async function readLinksBefore(
+  { pageRef, oldRevision }: z.infer<typeof savePageSchema>,
+  timings: Timing[],
+  askGitHub: boolean
+) {
+  const { file, rendered } = await timeRequest(
+    timings,
+    'read',
+    contentsgarten().view.query({
+      pageRef,
+      revalidate: askGitHub,
+      render: true,
+    })
+  )
+  if (file?.revision === oldRevision) return findPageLinks(rendered?.html)
+  if (askGitHub) throw changedMeanwhile()
+  return new Set<string>()
 }
 
 /** Finds likely mistakes. They never stop a save, because undoing is easy. */
