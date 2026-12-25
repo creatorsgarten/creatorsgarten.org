@@ -424,10 +424,8 @@ export const app = new Elysia()
     }
   )
 
-  .get(
-    '/wiki/getEditPermission',
-    { query: z.object({ pageRef: z.string() }) },
-    ({ authToken, query }) => getEditPermission(authToken, query.pageRef)
+  .get('/wiki/getEditPermission', ({ authToken }) =>
+    getEditPermission(authToken)
   )
 
   .post(

@@ -1,12 +1,6 @@
 import { ContentsgartenError } from '$constants/contentsgarten'
 import { ApiError } from '../apiError'
 
-export const changedMeanwhile = () =>
-  new ApiError({
-    code: 'CONFLICT',
-    message: 'The page has changed since you read it',
-  })
-
 /** Says what went wrong when the wiki did not save a page. */
 export function toWikiApiError(error: unknown) {
   if (!(error instanceof ContentsgartenError)) return error
@@ -16,7 +10,10 @@ export function toWikiApiError(error: unknown) {
     error.status === 409 ||
     (error.status === 422 && error.message.includes('sha'))
   ) {
-    return changedMeanwhile()
+    return new ApiError({
+      code: 'CONFLICT',
+      message: 'The page has changed since you read it',
+    })
   }
   const { error: message } = (error.body ?? {}) as { error?: unknown }
   if (error.status === 403 && typeof message === 'string') {

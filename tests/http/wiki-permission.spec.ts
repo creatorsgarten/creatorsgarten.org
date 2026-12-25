@@ -1,28 +1,7 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
-import { newPageRef, savePage, signInAs } from '../helpers.ts'
+import { expect, test } from '@playwright/test'
+import { newPageRef, signInAs } from '../helpers.ts'
 
-/** Whether the wiki went by the site's word for each save of a page. */
-async function usedEditToken(request: APIRequestContext, pageRef: string) {
-  const response = await request.get(`/__stubs/wiki-history?pageRef=${pageRef}`)
-  const commits: { editToken?: boolean; user?: string }[] =
-    await response.json()
-  return commits.map(({ editToken, user }) => ({ editToken, user }))
-}
-
-test('the site says who can edit, so the wiki does not check', async ({
-  request,
-}) => {
-  await signInAs(request, 'mali')
-  const pageRef = newPageRef()
-  const saved = await savePage(request, pageRef, 'Hello', '')
-  expect(saved.status()).toBe(302)
-  expect(saved.headers()['server-timing']).toContain('desc="check team"')
-  expect(await usedEditToken(request, pageRef)).toEqual([
-    { editToken: true, user: 'stub-mali' },
-  ])
-})
-
-test('the profile form saves the same way', async ({ request }) => {
+test('the profile form saves the page', async ({ request }) => {
   await signInAs(request, 'mali')
   await request.post('/__stubs/wiki-commit?pageRef=People/mali', {
     data: '---\nperson:\n  name: Mali Stub\n---\n\nHello\n',
@@ -36,10 +15,6 @@ test('the profile form saves the same way', async ({ request }) => {
     maxRedirects: 0,
   })
   expect(saved.headers().location).toContain('success=profile-updated')
-  expect((await usedEditToken(request, 'People/mali')).at(-1)).toEqual({
-    editToken: true,
-    user: 'stub-mali',
-  })
   const page = await request.get(
     '/api/backend/wikiAgents/getPage?pageRef=People/mali'
   )

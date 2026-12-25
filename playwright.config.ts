@@ -2,7 +2,7 @@ import type { PlaywrightTestConfig } from '@playwright/test'
 import { devices } from '@playwright/test'
 
 const targetedPort = process.env.PORT ? Number(process.env.PORT) : 3000
-const noAppPort = targetedPort + 1
+const brokenAppPort = targetedPort + 1
 
 const startStubs = (port: number, env: Record<string, string> = {}) => ({
   // Start Node directly, not through `pnpm dev:stubs`. Since pnpm 12.6,
@@ -68,12 +68,11 @@ const config: PlaywrightTestConfig = {
       name: 'http',
       testDir: './tests/http',
     },
-    /* Saving when the site has no GitHub App, so the wiki checks the team. */
+    /* The same, on a site whose GitHub App does not work. */
     {
-      name: 'http-no-app',
-      testDir: './tests/http',
-      testMatch: /wiki-.*\.spec\.ts/,
-      use: { baseURL: `http://localhost:${noAppPort}` },
+      name: 'http-broken-app',
+      testDir: './tests/http-broken-app',
+      use: { baseURL: `http://localhost:${brokenAppPort}` },
     },
     {
       name: 'chromium',
@@ -132,7 +131,7 @@ const config: PlaywrightTestConfig = {
   /* The site runs on stubs, never on production. See docs/stubs.md. */
   webServer: [
     startStubs(targetedPort),
-    startStubs(noAppPort, { STUBS_GITHUB_APP: 'off' }),
+    startStubs(brokenAppPort, { STUBS_GITHUB_APP: 'broken' }),
   ],
 }
 

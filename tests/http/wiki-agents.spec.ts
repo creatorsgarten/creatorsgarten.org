@@ -217,14 +217,9 @@ os.environ["CONTENTSGARTEN_TIMINGS"] = "1"
 with wiki.page("${pageRef}", summary="Try something") as page:
     page.content = "Two"`)
   expect(output).toMatch(/\d ms  read\n/)
-  if (test.info().project.name === 'http') {
-    expect(output).toMatch(/\d ms  check team\n/)
-  } else {
-    expect(output).not.toContain('check team')
-  }
+  expect(output).toMatch(/\d ms  check team\n/)
   expect(output).toContain('1500 ms  save: putFile')
   expect(output).toMatch(/\d ms  first view: /)
-  expect(output).not.toContain('member')
 })
 
 test('likely mistakes give warnings, but are saved', async ({ request }) => {
@@ -317,10 +312,7 @@ test('an agent can check its permission without saving', async ({
   const response = await request.get(url, {
     headers: { authorization: `Bearer ${key}` },
   })
-  expect(await response.json()).toMatchObject({
-    granted: true,
-    checkedBy: test.info().project.name === 'http' ? 'site' : 'wiki',
-  })
+  expect(await response.json()).toMatchObject({ granted: true })
 })
 
 test('a key works for nothing but the wiki', async ({ request }) => {

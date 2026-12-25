@@ -1,23 +1,26 @@
-import type { AuthenticatedUser } from '$types/AuthenticatedUser'
 import type { Timing } from '$functions/wiki/saveTimings'
+import type { AuthenticatedUser } from '$types/AuthenticatedUser'
 import type { GitHubTeamMember } from '$types/mongo/GitHubTeam'
+import { ApiError } from '../apiError'
 import { findCreator } from './creatorsTeam'
-import { canReadTeams } from './fetchTeamMembers'
 import { mintEditToken } from './mintEditToken'
 
 export type EditAccess =
   /** The token says that this person may edit. */
   | { granted: true; token: string }
-  /** `getEditRequirements` turns the reason into what to do about it. */
-  | { granted: false; reason: string }
-  /** This site cannot tell. The wiki asks GitHub itself. */
-  | { granted: 'ask-wiki'; problem?: string }
+  | {
+      granted: false
+      /** `getEditRequirements` turns the reason into what to do about it. */
+      reason: string
+      /** Why the site cannot check the team, if that is the reason */
+      problem?: string
+    }
 
+/** Checks whether someone may edit the wiki. */
 export async function getEditAccess(
   user: AuthenticatedUser | null,
   timings: Timing[] = []
 ): Promise<EditAccess> {
-  if (!canReadTeams()) return { granted: 'ask-wiki' }
   if (!user) return { granted: false, reason: "You're not logged in" }
 
   const gitHubId = user.connections.github?.id
@@ -35,7 +38,9 @@ export async function getEditAccess(
   } catch (error) {
     console.error('[creators-team] Unable to check the team:', error)
     return {
-      granted: 'ask-wiki',
+      granted: false,
+      reason:
+        'The site cannot check who may edit the wiki right now. Please try again later, or tell us on Discord',
       problem: error instanceof Error ? error.message : String(error),
     }
   }
@@ -47,4 +52,17 @@ export async function getEditAccess(
         reason:
           'You should be in the "creators" team to edit the wiki. To join, submit a PR to https://github.com/creatorsgarten/configuration/blob/main/index.ts',
       }
+}
+
+/** Returns a token for the wiki, or throws an error that says why not. */
+export async function getEditToken(
+  user: AuthenticatedUser | null,
+  timings: Timing[]
+) {
+  const access = await getEditAccess(user, timings)
+  if (access.granted) return access.token
+  throw new ApiError({
+    code: access.problem ? 'SERVICE_UNAVAILABLE' : 'FORBIDDEN',
+    message: access.reason,
+  })
 }

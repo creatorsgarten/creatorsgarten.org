@@ -46,7 +46,7 @@ vi.doMock('$constants/mongo', () => ({
   },
 }))
 
-const { getEditAccess } = await import('./getEditAccess')
+const { getEditAccess, getEditToken } = await import('./getEditAccess')
 
 // --- GitHub ------------------------------------------------------------------
 
@@ -105,8 +105,11 @@ const person = (gitHubId?: number) =>
     },
   }) as unknown as AuthenticatedUser
 
-const ask = async (gitHubId: number) =>
-  (await getEditAccess(person(gitHubId))).granted
+/** Returns what stops the site from checking, if there is a problem. */
+const ask = async (gitHubId: number) => {
+  const access = await getEditAccess(person(gitHubId))
+  return 'problem' in access ? access.problem : access.granted
+}
 
 const minutes = (count: number) => vi.advanceTimersByTime(count * 60_000)
 
@@ -172,11 +175,11 @@ describe('getEditAccess', () => {
   })
 
   it.each(['GITHUB_APP_ID', 'GITHUB_APP_PRIVATE_KEY'] as const)(
-    'leaves it to the wiki without %s',
+    'needs %s',
     async name => {
       for (const value of [undefined, '']) {
         env[name] = value
-        expect(await getEditAccess(person(1))).toEqual({ granted: 'ask-wiki' })
+        expect(await ask(1)).toContain('are not set')
       }
       expect(timesAsked).toBe(0)
     }
@@ -193,13 +196,17 @@ describe('getEditAccess', () => {
     }
   })
 
-  it('leaves it to the wiki when the key does not work', async () => {
+  it('says that it cannot check when the key does not work', async () => {
     env.GITHUB_APP_PRIVATE_KEY = 'bm90IGEga2V5'
-    expect(await ask(1)).toBe('ask-wiki')
+    expect(await ask(1)).toEqual(expect.any(String))
     env.GITHUB_APP_PRIVATE_KEY = site.privateKey
     expect(await getEditAccess(person(1))).toEqual({
-      granted: 'ask-wiki',
+      granted: false,
+      reason: expect.stringContaining('cannot check who may edit'),
       problem: 'GitHub answered with 401 to /orgs/creatorsgarten/installation',
+    })
+    await expect(getEditToken(person(1), [])).rejects.toMatchObject({
+      code: 'SERVICE_UNAVAILABLE',
     })
     expect(stored).toBeNull()
   })
@@ -272,7 +279,7 @@ describe('getEditAccess', () => {
 
     // After a day, there is nothing left to go by.
     minutes(24 * 60)
-    expect(await ask(1)).toBe('ask-wiki')
+    expect(await ask(1)).toEqual(expect.any(String))
     expect(stored).toBe(before)
   })
 })

@@ -37,19 +37,19 @@ To let an agent edit for you, see [Editing the wiki with an agent](./wiki-agents
 
 ### How the site checks who can edit
 
-The site keeps a list of who is in the "creators" team, in the MongoDB collection `gitHubTeams`. For each save, it looks at the list, and signs an edit token for the wiki that works for 5 minutes. The code is in `src/packlets/backend/wiki/`.
+The site keeps a list of who is in the "creators" team, in the MongoDB collection `gitHubTeams`. For each save, it looks at the list, and signs an edit token that works for 5 minutes. The wiki server accepts no other token. The code is in `src/packlets/backend/wiki/`.
 
 | Situation | What happens |
 | --- | --- |
 | You are in the list | The page is saved right away. If the list is older than 5 minutes, the site gets a new one at the same time. |
 | You are not in the list | The site gets a new list first, at most once a minute. |
 | The list is a day old, or there is none | The site gets a new list first. |
-| GitHub does not answer | The site keeps the list that it has, for up to a day. After that, the wiki server checks the team itself. |
+| GitHub does not answer | The site keeps the list that it has, for up to a day. After that, nobody can save until it answers. The editor says so, and gives the text back. |
 
 - **Settings:** `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (the `.pem` file in base64). They belong to a GitHub App that is installed on the organization, with only the permission "Members: Read-only".
-- **Without these settings,** the wiki server checks the team for each save.
+- **Without these settings,** nobody can save.
 - **Someone left the team?** They can edit until the site gets a new list. To stop them at once, delete the document `creatorsgarten/creators` in `gitHubTeams`.
-- **Does it work?** The server log says `[creators-team] GitHub lists 12 people` for each new list, or what went wrong. For a paired agent, `/api/backend/wikiAgents/getEditPermission` says `checkedBy: site`, or `wiki` if the settings are missing or do not work. Then `problem` says why.
+- **Does it work?** The server log says `[creators-team] GitHub lists 12 people` for each new list, or what went wrong. For a paired agent, `/api/backend/wikiAgents/getEditPermission` says whether it could save. If the site cannot check the team, `problem` says why.
 
 ## Content Types & Editor URLs
 

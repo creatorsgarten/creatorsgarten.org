@@ -15,7 +15,7 @@ export interface Props {
 const { pageRef, file } = Astro.props
 
 const editable = Astro.cookies.get('authgarten')?.value
-  ? await getEditPermission(pageRef, Astro)
+  ? await getEditPermission(Astro)
   : {
       granted: false,
       reason: "You're not logged in",

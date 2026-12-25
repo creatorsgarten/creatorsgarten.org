@@ -23,8 +23,8 @@ const contentDir = path.resolve(
   process.env.STUBS_WIKI_DIR || path.join(root, 'stubs/wiki')
 )
 
-// Without its GitHub App, the site leaves the team check to the wiki.
-const hasGitHubApp = process.env.STUBS_GITHUB_APP !== 'off'
+// GitHub refuses a broken App, so that the site cannot check the team.
+const isAppBroken = process.env.STUBS_GITHUB_APP === 'broken'
 
 // Astro copies the whole environment into a module in development. Keep only
 // what programs need to run, so your own secrets and settings stay out.
@@ -63,12 +63,8 @@ Object.assign(process.env, {
   G0_HOSTNAME: 'https://garden-gate.stubs.test',
   G0_CREDENTIALS: 'stub',
   RIFFY_API_CREDENTIALS: 'stub',
-  ...(hasGitHubApp && {
-    GITHUB_APP_ID: '1',
-    GITHUB_APP_PRIVATE_KEY: Buffer.from(gitHubApp.privateKey).toString(
-      'base64'
-    ),
-  }),
+  GITHUB_APP_ID: isAppBroken ? '2' : '1',
+  GITHUB_APP_PRIVATE_KEY: Buffer.from(gitHubApp.privateKey).toString('base64'),
   ...Object.fromEntries(
     ['EVENTPOP', 'GITHUB', 'DISCORD', 'GOOGLE'].flatMap(provider => [
       [`${provider}_CLIENT_ID`, 'stub'],
@@ -93,7 +89,7 @@ await dev({
   server: { port },
   vite: {
     // The tests run two of these servers at the same time.
-    cacheDir: `node_modules/.vite-stubs${hasGitHubApp ? '' : '-no-app'}`,
+    cacheDir: `node_modules/.vite-stubs${isAppBroken ? '-broken-app' : ''}`,
     server: { strictPort: true },
     plugins: [
       stubsPlugin({

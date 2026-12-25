@@ -10,10 +10,7 @@ export interface Timing {
 export function readServerTimings(perf: string[] = []): Timing[] {
   return perf.flatMap(line => {
     const match = line.match(/\| (.*) \(took ([\d.]+)s\)$/)
-    if (!match) return []
-    // The team check has the GitHub ID of the user in its name.
-    const name = match[1].replace(/:member:\d+/, '')
-    return [{ name, ms: Number(match[2]) * 1000 }]
+    return match ? [{ name: match[1], ms: Number(match[2]) * 1000 }] : []
   })
 }
 

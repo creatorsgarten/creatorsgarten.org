@@ -2,15 +2,17 @@ import type { GitHubTeamMember } from '$types/mongo/GitHubTeam'
 import { GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY } from 'astro:env/server'
 import jwt from 'jsonwebtoken'
 
-/** Whether this site has its own GitHub App to read the teams with. */
-export const canReadTeams = () =>
-  Boolean(GITHUB_APP_ID && GITHUB_APP_PRIVATE_KEY)
-
-/** Asks GitHub who is in a team. Returns the whole list, or throws. */
+/**
+ * Asks GitHub who is in a team, as the GitHub App of this site. Returns the whole
+ * list, or throws.
+ */
 export async function fetchTeamMembers(
   org: string,
   team: string
 ): Promise<GitHubTeamMember[]> {
+  if (!GITHUB_APP_ID || !GITHUB_APP_PRIVATE_KEY) {
+    throw new Error('GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are not set')
+  }
   const signal = AbortSignal.timeout(10_000)
   const request = async <T>(path: string, token: string, body?: object) => {
     const response = await fetch(`https://api.github.com${path}`, {

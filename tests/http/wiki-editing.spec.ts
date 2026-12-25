@@ -14,6 +14,7 @@ test('someone outside the "creators" team cannot save', async ({ request }) => {
 
   const response = await savePage(request, pageRef, 'Not allowed', '')
   expect(response.status()).toBe(500)
+  expect(await response.text()).toContain('"creators" team')
   expect((await request.get(`/wiki/${pageRef}`)).status()).toBe(404)
 })
 
@@ -25,7 +26,7 @@ test('a member creates a page, then changes it', async ({ request }) => {
   expect(created.status()).toBe(302)
   const timings = created.headers()['server-timing']
   expect(timings).toContain('desc="save: putFile";dur=1500.0')
-  expect(timings).not.toContain('member')
+  expect(timings).toContain('desc="check team"')
   expect(await (await request.get(`/wiki/${pageRef}`)).text()).toContain(
     'First version'
   )
@@ -51,5 +52,7 @@ test('saving over a newer change fails and gives the text back', async ({
 
   const response = await savePage(request, pageRef, 'My long edit', revision)
   expect(response.status()).toBe(500)
-  expect(await response.text()).toContain('My long edit')
+  const text = await response.text()
+  expect(text).toContain('The page has changed since you read it')
+  expect(text).toContain('My long edit')
 })

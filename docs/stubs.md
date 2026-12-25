@@ -32,7 +32,7 @@ Then open <http://localhost:5173/__stubs> to sign in. Set `PORT` to use another 
 | `nok` | Has GitHub connected, but is not in the `creators` team. |
 | `ton` | Signs in for the first time, with nothing connected. |
 
-The site has a made-up GitHub App that tells it who is in the team. Set `STUBS_GITHUB_APP=off` to run without one, so that the wiki checks the team.
+The site has a made-up GitHub App that tells it who is in the team. Set `STUBS_GITHUB_APP=broken` to see what happens when GitHub refuses it.
 
 Scripts and tests can go straight to `/__stubs/sign-in?as=mali&dest=/dashboard`.
 
@@ -63,7 +63,7 @@ Saving still only changes memory, not your clone.
 | --- | --- |
 | `npx playwright test` | Everything, on stubs |
 | `npx playwright test --project=http` | `tests/http/`: requests only, needs no browser |
-| `npx playwright test --project=http-no-app` | The wiki tests in `tests/http/`, for a site without its GitHub App |
+| `npx playwright test --project=http-broken-app` | `tests/http-broken-app/`: the same, for a site whose GitHub App does not work |
 | `npx playwright test --project=chromium` | `tests/browser/`: needs `npx playwright install chromium` |
 | `pnpm test run` | Unit tests |
 

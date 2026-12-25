@@ -67,7 +67,7 @@ export default defineConfig({
         access: 'secret',
       }),
 
-      // Reads who is in the "creators" team. Without these, the wiki asks.
+      // Reads who is in the "creators" team. Without these, nobody can edit the wiki.
       GITHUB_APP_ID: envField.string({
         context: 'server',
         access: 'secret',

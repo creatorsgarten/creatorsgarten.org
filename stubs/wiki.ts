@@ -28,8 +28,6 @@ interface Commit {
   /** GitHub login of the person who saved */
   user?: string
   coAuthor?: string
-  /** Whether the wiki went by an edit token, and did not check the team. */
-  editToken?: boolean
 }
 
 /**
@@ -40,15 +38,13 @@ interface Commit {
 const sentDetails = new AsyncLocalStorage<{
   summary?: string
   coAuthor?: string
-  editToken?: boolean
 }>()
 
 const samplePerf = [
   'start: 2026-01-01T00:00:00.000Z',
-  '0.000s ~ 0.200s | authorize (took 0.200s)',
-  '0.000s ~ 0.200s | cache(team:creatorsgarten/creators:member:1, ttl=300000) (MISS) (took 0.200s)',
-  '0.200s ~ 1.700s | putFile (took 1.500s)',
-  '1.700s | finish (total 1.700s))',
+  '0.000s ~ 0.000s | authorize (took 0.000s)',
+  '0.000s ~ 1.500s | putFile (took 1.500s)',
+  '1.500s | finish (total 1.500s))',
 ]
 
 export async function createWikiStub(options: {
@@ -89,39 +85,24 @@ export async function createWikiStub(options: {
         }
       },
     },
-    teamResolver: {
-      checkMembership: async (_ctx, userId, team) =>
-        team === 'creatorsgarten/creators' &&
-        Boolean(findAccount(userId)?.isCreator),
-    },
-    authorizer: async ({ gitHub, user, claims }) => {
-      // Same rule as the live wiki: a token that is only for the wiki, and says
-      // that this person may edit. The team check is for the older tokens.
+    // The engine still needs one, but the authorizer does not ask it.
+    teamResolver: { checkMembership: async () => false },
+    // Same rule as the live wiki: only a token that is for the wiki, and that
+    // says that this person may edit.
+    authorizer: async ({ claims }) => {
       const { iss, aud, scope } = claims as jwt.JwtPayload
-      if (
-        iss === 'https://creatorsgarten.org' &&
+      return iss === 'https://creatorsgarten.org' &&
         aud === 'https://wiki.creatorsgarten.org' &&
         scope === 'wiki:edit'
-      ) {
-        const details = sentDetails.getStore()
-        if (details) details.editToken = true
-        return { granted: true }
-      }
-      return (await gitHub.isUserInTeam(user, 'creatorsgarten', 'creators'))
         ? { granted: true }
-        : {
-            granted: false,
-            reason:
-              'You should be in the "creators" team to edit the wiki. To join, submit a PR to https://github.com/creatorsgarten/configuration/blob/main/index.ts',
-          }
+        : { granted: false, reason: 'Edit the wiki on creatorsgarten.org' }
     },
   })
   const { pathname } = new URL(options.baseUrl)
   const handleRequest = handleContentsgartenRestRequest(wiki, pathname)
   const handle = async (request: Request) => {
     if (request.method !== 'PUT') return handleRequest(request)
-    const { summary, coAuthor } = await request.clone().json()
-    const details = { summary, coAuthor }
+    const details = await request.clone().json()
     const response = await sentDetails.run(details, () =>
       handleRequest(request)
     )
@@ -216,7 +197,7 @@ function createStorage(
         authors: [...(existing?.authors ?? []), ...(userId ? [userId] : [])],
       }
       files.set(filePath, file)
-      const { summary, coAuthor, editToken } = sentDetails.getStore() ?? {}
+      const { summary, coAuthor } = sentDetails.getStore() ?? {}
       commits.push({
         path: filePath,
         message:
@@ -225,7 +206,6 @@ function createStorage(
             : message,
         user: findLogins(userId ? [userId] : [])[0],
         coAuthor,
-        editToken,
       })
       return {
         revision: getRevision(content),

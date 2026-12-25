@@ -35,7 +35,7 @@ let editPermission = { granted: false, reason: 'Unknown error' }
 // Get wiki profile data for the user and check edit permissions
 try {
   // Check edit permission - assume user is already logged in
-  const permissionCheck = await getEditPermission(pageRef, Astro)
+  const permissionCheck = await getEditPermission(Astro)
 
   editPermission = {
     granted: permissionCheck.granted,
@@ -95,10 +95,18 @@ const allRequirementsMet = requirements.every(req => req.met)
   !editPermission.granted && (
     <div class="mb-6">
       <InfoBox type="warning" title="Profile Editing Unavailable">
-        <p>To edit your profile, please complete the following requirements:</p>
-        <div class="mt-4">
-          <RequirementsList requirements={requirements} />
-        </div>
+        {allRequirementsMet ? (
+          <p>{editPermission.reason}.</p>
+        ) : (
+          <>
+            <p>
+              To edit your profile, please complete the following requirements:
+            </p>
+            <div class="mt-4">
+              <RequirementsList requirements={requirements} />
+            </div>
+          </>
+        )}
       </InfoBox>
     </div>
   )

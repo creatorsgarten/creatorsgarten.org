@@ -3,9 +3,8 @@ import { contentsgarten } from '$constants/contentsgarten'
 import type { Timing } from '$functions/wiki/saveTimings'
 import { saveWikiPage } from '$functions/wiki/saveWikiPage'
 import { z } from 'zod'
-import { ApiError } from '../apiError'
 import { getAuthenticatedUser } from '../auth/getAuthenticatedUser'
-import { getEditAccess } from './getEditAccess'
+import { getEditAccess, getEditToken } from './getEditAccess'
 import { toWikiApiError } from './toWikiApiError'
 
 export const saveEditedPageSchema = z.object({
@@ -15,20 +14,12 @@ export const saveEditedPageSchema = z.object({
   oldRevision: z.string().optional(),
 })
 
-/** Checks whether someone may edit a page, before they try. */
-export async function getEditPermission(
-  loginToken: string | undefined,
-  pageRef: string
-): Promise<{ granted: boolean; reason?: string }> {
+/** Checks whether someone may edit the wiki, before they try. */
+export async function getEditPermission(loginToken: string | undefined) {
   const access = await getEditAccess(await getAuthenticatedUser(loginToken))
-  switch (access.granted) {
-    case true:
-      return { granted: true }
-    case false:
-      return { granted: false, reason: access.reason }
-    case 'ask-wiki':
-      return contentsgarten(loginToken).getEditPermission.query({ pageRef })
-  }
+  return access.granted
+    ? { granted: true, reason: undefined }
+    : { granted: false, reason: access.reason }
 }
 
 export async function saveEditedPage(
@@ -37,13 +28,7 @@ export async function saveEditedPage(
 ) {
   const timings: Timing[] = []
   const user = await getAuthenticatedUser(loginToken)
-  const access = await getEditAccess(user, timings)
-  if (access.granted === false) {
-    throw new ApiError({ code: 'FORBIDDEN', message: access.reason })
-  }
-  const wiki = contentsgarten(
-    access.granted === true ? access.token : loginToken
-  )
+  const wiki = contentsgarten(await getEditToken(user, timings))
   const saved = await saveWikiPage(wiki, {
     pageRef: input.pageRef,
     newContent: input.content,
