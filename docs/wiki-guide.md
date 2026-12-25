@@ -49,7 +49,7 @@ The site keeps a list of who is in the "creators" team, in the MongoDB collectio
 - **Settings:** `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (the `.pem` file in base64). They belong to a GitHub App that is installed on the organization, with only the permission "Members: Read-only".
 - **Without these settings,** the wiki server checks the team for each save.
 - **Someone left the team?** They can edit until the site gets a new list. To stop them at once, delete the document `creatorsgarten/creators` in `gitHubTeams`.
-- **Does it work?** The server log says `[creators-team] GitHub lists 12 people` for each new list, or what went wrong. For a paired agent, `/api/backend/wikiAgents/getEditPermission` says `checkedBy: site`, or `wiki` if the settings are missing or do not work.
+- **Does it work?** The server log says `[creators-team] GitHub lists 12 people` for each new list, or what went wrong. For a paired agent, `/api/backend/wikiAgents/getEditPermission` says `checkedBy: site`, or `wiki` if the settings are missing or do not work. Then `problem` says why.
 
 ## Content Types & Editor URLs
 

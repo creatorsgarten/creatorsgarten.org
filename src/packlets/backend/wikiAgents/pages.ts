@@ -89,7 +89,9 @@ export async function getEditPermission(key: string | undefined) {
     pageRef: 'MainPage',
   })
   timings.push({ name: 'ask wiki', ms: performance.now() - start })
-  return { granted, reason, checkedBy, timings }
+  // Says why the site could not check the team, such as an answer from GitHub.
+  const problem = access.granted === 'ask-wiki' ? access.problem : undefined
+  return { granted, reason, checkedBy, problem, timings }
 }
 
 /** The wiki trusts tokens from this site. The agent never gets to see them. */

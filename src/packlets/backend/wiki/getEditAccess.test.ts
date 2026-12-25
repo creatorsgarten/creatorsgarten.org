@@ -197,7 +197,10 @@ describe('getEditAccess', () => {
     env.GITHUB_APP_PRIVATE_KEY = 'bm90IGEga2V5'
     expect(await ask(1)).toBe('ask-wiki')
     env.GITHUB_APP_PRIVATE_KEY = site.privateKey
-    expect(await ask(1)).toBe('ask-wiki')
+    expect(await getEditAccess(person(1))).toEqual({
+      granted: 'ask-wiki',
+      problem: 'GitHub answered with 401 to /orgs/creatorsgarten/installation',
+    })
     expect(stored).toBeNull()
   })
 

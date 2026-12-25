@@ -11,7 +11,7 @@ export type EditAccess =
   /** `getEditRequirements` turns the reason into what to do about it. */
   | { granted: false; reason: string }
   /** This site cannot tell. The wiki asks GitHub itself. */
-  | { granted: 'ask-wiki' }
+  | { granted: 'ask-wiki'; problem?: string }
 
 export async function getEditAccess(
   user: AuthenticatedUser | null,
@@ -34,7 +34,10 @@ export async function getEditAccess(
     member = await findCreator(gitHubId)
   } catch (error) {
     console.error('[creators-team] Unable to check the team:', error)
-    return { granted: 'ask-wiki' }
+    return {
+      granted: 'ask-wiki',
+      problem: error instanceof Error ? error.message : String(error),
+    }
   }
   timings.push({ name: 'check team', ms: performance.now() - start })
   return member
