@@ -130,7 +130,7 @@ graph TD
     App --> WikiAgentsRouter[wikiAgents]
     WikiAgentsRouter --> ApproveAgents[getRequest, approveRequest, listAgents, cancelAgent]
     WikiAgentsRouter --> AgentAccess[requestAccess, getKeyStatus]
-    WikiAgentsRouter --> AgentPages[getPage, searchPages, savePage]
+    WikiAgentsRouter --> AgentPages[getEditPermission, getPage, searchPages, savePage]
 
     App --> DeviceAuthRouter[deviceAuthorizations]
     DeviceAuthRouter --> SaveDeviceAuth[saveDeviceAuthorization]

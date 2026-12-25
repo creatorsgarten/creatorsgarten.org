@@ -54,6 +54,7 @@ import {
   requestAccessSchema,
 } from './wikiAgents/keys'
 import {
+  getEditPermission as getAgentEditPermission,
   getPage,
   getPageSchema,
   savePage,
@@ -481,6 +482,10 @@ export const app = new Elysia()
   )
 
   .get('/wikiAgents/getKeyStatus', ({ authToken }) => getKeyStatus(authToken))
+
+  .get('/wikiAgents/getEditPermission', ({ authToken }) =>
+    getAgentEditPermission(authToken)
+  )
 
   .get('/wikiAgents/getPage', ({ query }) =>
     getPage(parseInput(getPageSchema, query).pageRef)

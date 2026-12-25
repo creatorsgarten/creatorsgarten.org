@@ -3,11 +3,12 @@ import { contentsgarten } from '$constants/contentsgarten'
 import { parseFrontMatter } from '$functions/parseFrontMatter'
 import { timeRequest, type Timing } from '$functions/wiki/saveTimings'
 import { saveWikiPage } from '$functions/wiki/saveWikiPage'
+import type { AuthenticatedUser } from '$types/AuthenticatedUser'
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 import { ApiError } from '../apiError'
 import { mintIdToken } from '../auth/mintIdToken'
-import { getEditAccess } from '../wiki/getEditAccess'
+import { getEditAccess, type EditAccess } from '../wiki/getEditAccess'
 import { changedMeanwhile, toWikiApiError } from '../wiki/toWikiApiError'
 import { authenticateAgent } from './keys'
 
@@ -70,6 +71,43 @@ export async function searchPages(query: z.infer<typeof searchSchema>) {
   }))
 }
 
+/**
+ * Tells whether an agent could save, without saving. It also tells who checks
+ * the team, because that is not visible otherwise.
+ */
+export async function getEditPermission(key: string | undefined) {
+  const { user } = await authenticateAgent(key)
+  const timings: Timing[] = []
+  const access = await getEditAccess(user, timings)
+  const checkedBy = access.granted === 'ask-wiki' ? 'wiki' : 'site'
+  if (access.granted === false) {
+    return { granted: false, reason: access.reason, checkedBy, timings }
+  }
+  const wiki = contentsgarten(await getWikiToken(user, access))
+  const start = performance.now()
+  const { granted, reason } = await wiki.getEditPermission.query({
+    pageRef: 'MainPage',
+  })
+  timings.push({ name: 'ask wiki', ms: performance.now() - start })
+  return { granted, reason, checkedBy, timings }
+}
+
+/** The wiki trusts tokens from this site. The agent never gets to see them. */
+const getWikiToken = async (
+  user: AuthenticatedUser,
+  access: Exclude<EditAccess, { granted: false }>
+) =>
+  access.granted === true
+    ? access.token
+    : (
+        await mintIdToken(
+          user,
+          'https://wiki.creatorsgarten.org',
+          undefined,
+          []
+        )
+      ).idToken
+
 export async function savePage(
   key: string | undefined,
   input: z.infer<typeof savePageSchema>
@@ -88,19 +126,7 @@ export async function savePage(
     throw new ApiError({ code: 'FORBIDDEN', message: access.reason })
   }
 
-  // The wiki trusts tokens from this site. The agent never gets to see them.
-  const token =
-    access.granted === true
-      ? access.token
-      : (
-          await mintIdToken(
-            user,
-            'https://wiki.creatorsgarten.org',
-            undefined,
-            []
-          )
-        ).idToken
-  const wiki = contentsgarten(token)
+  const wiki = contentsgarten(await getWikiToken(user, access))
   const { pageRef } = input
 
   const reading = readLinksBefore(input, timings, access.granted === 'ask-wiki')

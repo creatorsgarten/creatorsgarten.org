@@ -305,6 +305,24 @@ test('cancelling stops the agent at once', async ({ request }) => {
   )
 })
 
+test('an agent can check its permission without saving', async ({
+  request,
+}) => {
+  const url = '/api/backend/wikiAgents/getEditPermission'
+  expect((await request.get(url)).status()).toBe(401)
+  await agent.pair(request)
+  const { key } = Object.values<{ key: string }>(
+    JSON.parse(fs.readFileSync(path.join(agent.home, 'keys.json'), 'utf8'))
+  )[0]
+  const response = await request.get(url, {
+    headers: { authorization: `Bearer ${key}` },
+  })
+  expect(await response.json()).toMatchObject({
+    granted: true,
+    checkedBy: test.info().project.name === 'http' ? 'site' : 'wiki',
+  })
+})
+
 test('a key works for nothing but the wiki', async ({ request }) => {
   await agent.pair(request)
   const { key } = Object.values<{ key: string }>(
