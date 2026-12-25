@@ -47,7 +47,7 @@
     "js-yaml": "^5.0.0",
     "jsonwebtoken": "9.0.3",
     "lodash": "4.18.1",
-    "lru-cache": "11.6.4",
+    "lru-cache": "11.6.6",
     "memoize": "11.0.0",
     "mongodb": "7.10.1",
     "nanostores": "1.5.5",
