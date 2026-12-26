@@ -216,7 +216,7 @@ importers:
         version: 11.0.0
       '@lucide/astro':
         specifier: ^1.0.0
-        version: 1.95.0(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+        version: 1.96.0(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@nanostores/logger':
         specifier: 1.1.0
         version: 1.1.0(nanostores@1.5.5)
@@ -1370,8 +1370,8 @@ packages:
     peerDependencies:
       keyv: ^5.3.4
 
-  '@lucide/astro@1.95.0':
-    resolution: {integrity: sha512-1f0c1ahcePEulcEqw3N9zBJl3EuvhqF6sh+LgFhRbuqufy25iN28P2t9JAflg1mtNelmyURUpymj2Pw4Ujkz4A==}
+  '@lucide/astro@1.96.0':
+    resolution: {integrity: sha512-mY9kn0rCleaZFQgTI0PAY2oN4KqVHrDbFjCxP0GvxipcU8y5EE/5XJrUm/M+EDoiShCgJpkJxWPpFWfY0EjH3A==}
     peerDependencies:
       astro: ^4 || ^5 || ^6 || ^7
 
@@ -6220,7 +6220,7 @@ snapshots:
       hookified: 1.15.1
       keyv: 4.5.4
 
-  '@lucide/astro@1.95.0(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
+  '@lucide/astro@1.96.0(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       astro: 7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
 
