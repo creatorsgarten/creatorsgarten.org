@@ -49,7 +49,7 @@
     "lodash": "4.18.1",
     "lru-cache": "11.6.6",
     "memoize": "11.0.0",
-    "mongodb": "7.10.1",
+    "mongodb": "8.0.0",
     "nanostores": "1.5.5",
     "ofetch": "1.5.1",
     "openapi-fetch": "0.17.0",
