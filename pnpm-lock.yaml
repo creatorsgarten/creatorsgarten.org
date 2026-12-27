@@ -287,8 +287,8 @@ importers:
         specifier: 11.6.6
         version: 11.6.6
       memoize:
-        specifier: 11.0.0
-        version: 11.0.0
+        specifier: 12.0.0
+        version: 12.0.0
       mongodb:
         specifier: 8.0.0
         version: 8.0.0
@@ -3696,8 +3696,8 @@ packages:
   memoirist@1.2.2:
     resolution: {integrity: sha512-d5b1l7vth7Iim1z4z+GHQtxs2sQvcsvDn928FdJW7dPFu3ChIb66xpaA/QF1VKKEiskScuB6RXramHpXF35ZEw==}
 
-  memoize@11.0.0:
-    resolution: {integrity: sha512-cjsfZaC9b1clqPeIVMbb5dLHSXgdgGWGxdAU3oTUUkHiwWTKTBNnSmcqWJncNjYtBi3S8Rp0c5GIiyGztR8TRA==}
+  memoize@12.0.0:
+    resolution: {integrity: sha512-B5iWIt75JeFuOzCJW/UTDRayahV5nfqS1ljcOpCwrs2TFdFQcUjr4qQZZ01Vv5T6YTCkSnZi6k0cI09FhdZDYg==}
     engines: {node: '>=22'}
 
   memory-pager@1.5.0:
@@ -8553,7 +8553,7 @@ snapshots:
 
   memoirist@1.2.2: {}
 
-  memoize@11.0.0:
+  memoize@12.0.0:
     dependencies:
       mimic-function: 5.0.1
 
