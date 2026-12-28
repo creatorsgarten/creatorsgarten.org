@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { newPageRef, savePage, signInAs } from '../helpers.ts'
+import { newPageRef, readRevision, savePage, signInAs } from '../helpers.ts'
 import { expect, test } from './test.ts'
 
 const textField = (page: Page) => page.locator('textarea[name="content"]')
@@ -28,10 +28,11 @@ function answerWarnings(page: Page, leave: boolean) {
   return warnings
 }
 
-const changeAsSomeoneElse = (page: Page, pageRef: string) =>
-  page.request.post(`/__stubs/wiki-commit?pageRef=${pageRef}`, {
-    data: 'Changed by someone else',
-  })
+/** Saves the page in another window. */
+async function changeAsSomeoneElse(page: Page, pageRef: string) {
+  const revision = await readRevision(page.request, pageRef)
+  await savePage(page.request, pageRef, 'Changed by someone else', revision)
+}
 
 test('Warns before leaving, then offers the draft until it is saved', async ({
   page,
