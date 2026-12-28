@@ -218,7 +218,7 @@ with wiki.page("${pageRef}", summary="Try something") as page:
     page.content = "Two"`)
   expect(output).toMatch(/\d ms  read\n/)
   expect(output).toMatch(/\d ms  check team\n/)
-  expect(output).toContain('1500 ms  save: putFile')
+  expect(output).toMatch(/\d ms  save: putFile\n/)
   expect(output).toMatch(/\d ms  first view: /)
 })
 

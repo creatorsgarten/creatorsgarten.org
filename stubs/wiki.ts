@@ -5,7 +5,6 @@
  */
 import { Contentsgarten, handleContentsgartenRestRequest } from 'contentsgarten'
 import jwt from 'jsonwebtoken'
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,23 +28,6 @@ interface Commit {
   user?: string
   coAuthor?: string
 }
-
-/**
- * The live wiki adds the summary and the co-author of a save to the commit, and
- * answers with timings, but the version of `contentsgarten` on npm does not do
- * so yet. Until we install one that does (see `PUT /page`), do the same here.
- */
-const sentDetails = new AsyncLocalStorage<{
-  summary?: string
-  coAuthor?: string
-}>()
-
-const samplePerf = [
-  'start: 2026-01-01T00:00:00.000Z',
-  '0.000s ~ 0.000s | authorize (took 0.000s)',
-  '0.000s ~ 1.500s | putFile (took 1.500s)',
-  '1.500s | finish (total 1.500s))',
-]
 
 export async function createWikiStub(options: {
   /** Folder with the initial `<PageRef>.md` files. It is never written to. */
@@ -85,8 +67,6 @@ export async function createWikiStub(options: {
         }
       },
     },
-    // The engine still needs one, but the authorizer does not ask it.
-    teamResolver: { checkMembership: async () => false },
     // Same rule as the live wiki: only a token that is for the wiki, and that
     // says that this person may edit.
     authorizer: async ({ claims }) => {
@@ -99,16 +79,7 @@ export async function createWikiStub(options: {
     },
   })
   const { pathname } = new URL(options.baseUrl)
-  const handleRequest = handleContentsgartenRestRequest(wiki, pathname)
-  const handle = async (request: Request) => {
-    if (request.method !== 'PUT') return handleRequest(request)
-    const details = await request.clone().json()
-    const response = await sentDetails.run(details, () =>
-      handleRequest(request)
-    )
-    if (!response.ok) return response
-    return Response.json({ perf: samplePerf, ...(await response.json()) })
-  }
+  const handle = handleContentsgartenRestRequest(wiki, pathname)
 
   // Search reads the page database, which the engine fills when it loads a page.
   for (const filePath of files.keys()) {
@@ -179,7 +150,11 @@ function createStorage(
         lastModifiedBy: findLogins(file.authors.slice(-1)),
       }
     },
-    async putFile(_ctx, filePath, { content, revision, userId, message }) {
+    async putFile(
+      _ctx,
+      filePath,
+      { content, revision, userId, message, coAuthor }
+    ) {
       // GitHub refuses a write that is not based on the latest revision.
       const existing = files.get(filePath)
       if (existing && !revision) {
@@ -197,13 +172,9 @@ function createStorage(
         authors: [...(existing?.authors ?? []), ...(userId ? [userId] : [])],
       }
       files.set(filePath, file)
-      const { summary, coAuthor } = sentDetails.getStore() ?? {}
       commits.push({
         path: filePath,
-        message:
-          summary && !message.includes(summary)
-            ? `${message}: ${summary}`
-            : message,
+        message,
         user: findLogins(userId ? [userId] : [])[0],
         coAuthor,
       })
