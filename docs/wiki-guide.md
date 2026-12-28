@@ -33,6 +33,24 @@ To edit wiki content, you need:
 
 If you lack permissions, the editor pages will display the requirements and provide appropriate links to complete the setup.
 
+To let an agent edit for you, see [Editing the wiki with an agent](./wiki-agents.md).
+
+### How the site checks who can edit
+
+The site keeps a list of who is in the "creators" team, in the MongoDB collection `gitHubTeams`. For each save, it looks at the list, and signs an edit token that works for 5 minutes. The wiki server accepts no other token. The code is in `src/packlets/backend/wiki/`.
+
+| Situation | What happens |
+| --- | --- |
+| You are in the list | The page is saved right away. If the list is older than 5 minutes, the site gets a new one at the same time. |
+| You are not in the list | The site gets a new list first, at most once a minute. |
+| The list is a day old, or there is none | The site gets a new list first. |
+| GitHub does not answer | The site keeps the list that it has, for up to a day. After that, nobody can save until it answers. The editor says so, and gives the text back. |
+
+- **Settings:** `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (the `.pem` file in base64). They belong to a GitHub App that is installed on the organization, with only the permission "Members: Read-only".
+- **Without these settings,** nobody can save.
+- **Someone left the team?** They can edit until the site gets a new list. To stop them at once, delete the document `creatorsgarten/creators` in `gitHubTeams`.
+- **Does it work?** The server log says `[creators-team] GitHub lists 12 people` for each new list, or what went wrong. For a paired agent, `/api/backend/wikiAgents/getEditPermission` says whether it could save. If the site cannot check the team, `problem` says why.
+
 ## Content Types & Editor URLs
 
 ### Events
@@ -227,6 +245,14 @@ announcements:
 - Check syntax in template includes: `{% render 'Name', param: value %}`
 - Verify template exists at `/wiki/Template/TemplateName`
 - Review template parameters and expected data structure
+
+### Saving Is Slow
+1. Open the browser's developer tools, go to the Network tab, and turn on "Preserve log"
+2. Save the page
+3. Select the `editor` request that answered with 302, and open its Timing tab. "Server Timing" lists each step. Steps can contain other steps
+4. For the first view after the save, look at the comment at the end of the page's source
+
+The server logs both too. Look for `[wiki-timings]`.
 
 ### Configuration Not Updating
 - Wait up to 1 minute for cache to refresh

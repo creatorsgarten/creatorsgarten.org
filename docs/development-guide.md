@@ -3,7 +3,8 @@
 ## Architecture
 - Frontend and backend code coexist in the same repository
 - Backend exposes an Elysia server that the frontend communicates with via Eden treaty
-- Two development modes:
+- Three development modes:
+  - Stub mode (`pnpm dev:stubs`): Everything runs on this machine with made-up data. See [Local Stubs](./stubs.md)
   - Remote mode (default): Frontend talks to production backend via network (no credentials needed)
   - Local mode: Frontend talks directly to local backend (requires credentials)
 
@@ -33,12 +34,15 @@ The `.env.example` file contains default values that work for basic development.
 The default configuration allows you to run the frontend in "remote mode" (connecting to production backend) without needing to set up local services.
 
 ## Build & Development Commands
+- `pnpm dev:stubs` - Run development server on [stubs](./stubs.md)
 - `pnpm dev` - Run development server (uses remote mode by default)
 - `pnpm build` - Build for production
 - `pnpm preview` - Preview production build
 - `pnpm format` - Format code with Prettier
-- `npx playwright test` - Run all tests
-- `npx playwright test tests/website.spec.ts` - Run specific test file
+- `npx playwright test` - Run all tests, on stubs
+- `npx playwright test --project=http` - Run only the tests that need no browser
+- `npx playwright test tests/browser/website.spec.ts` - Run specific test file
+- `pnpm test run` - Run unit tests
 - `npx playwright test -g "Homepage works"` - Run test by title
 - `npx astro check` - Type check the codebase
 

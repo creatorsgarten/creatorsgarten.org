@@ -67,6 +67,18 @@ export default defineConfig({
         access: 'secret',
       }),
 
+      // Reads who is in the "creators" team. Without these, nobody can edit the wiki.
+      GITHUB_APP_ID: envField.string({
+        context: 'server',
+        access: 'secret',
+        optional: true,
+      }),
+      GITHUB_APP_PRIVATE_KEY: envField.string({
+        context: 'server',
+        access: 'secret',
+        optional: true,
+      }),
+
       // Google
       GOOGLE_CLIENT_ID: envField.string({
         context: 'server',
@@ -122,12 +134,10 @@ export default defineConfig({
     }),
     react(),
     svelte(),
+    // The DSN is set in `sentry.client.config.ts` and `sentry.server.config.ts`
     sentry({
-      dsn: 'https://df2948d525ea90ca0a620e1b6d6c083e@o4506355720323072.ingest.sentry.io/4506355722354688',
-      sourceMapsUploadOptions: {
-        project: 'website',
-        authToken: process.env.SENTRY_AUTH_TOKEN,
-      },
+      project: 'website',
+      authToken: process.env.SENTRY_AUTH_TOKEN,
     }),
   ],
   security: {

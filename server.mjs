@@ -9,9 +9,9 @@ const app = Fastify({ logger: true })
 await app
   .register(fastifyStatic, {
     root: fileURLToPath(new URL('./dist/client', import.meta.url)),
-    setHeaders: (res, path) => {
-      if (path.includes('/_astro/') && path.match(/\.[a-f0-9]{8}\.\w+$/)) {
-        res.setHeader('Cache-Control', 'public, max-age=86400, immutable')
+    setHeaders: (reply, path) => {
+      if (path.includes('/_astro/') && path.match(/\.[\w-]{8}\.\w+$/)) {
+        reply.header('Cache-Control', 'public, max-age=86400, immutable')
       }
     },
   })

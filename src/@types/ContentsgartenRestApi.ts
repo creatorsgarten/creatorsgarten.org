@@ -242,14 +242,26 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': {
+          /** @description What changed and why. Added to the commit message. */
+          summary?: string
+          /** @description Who else to credit in the commit, such as the agent that made the change for the user. For example: Claude <noreply@anthropic.com> */
+          coAuthor?: string
           newContent: string
           oldRevision?: string
         }
         'application/x-www-form-urlencoded': {
+          /** @description What changed and why. Added to the commit message. */
+          summary?: string
+          /** @description Who else to credit in the commit, such as the agent that made the change for the user. For example: Claude <noreply@anthropic.com> */
+          coAuthor?: string
           newContent: string
           oldRevision?: string
         }
         'multipart/form-data': {
+          /** @description What changed and why. Added to the commit message. */
+          summary?: string
+          /** @description Who else to credit in the commit, such as the agent that made the change for the user. For example: Claude <noreply@anthropic.com> */
+          coAuthor?: string
           newContent: string
           oldRevision?: string
         }
@@ -264,6 +276,7 @@ export interface operations {
         content: {
           'application/json': {
             revision?: string
+            perf?: string[]
           }
         }
       }

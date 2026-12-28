@@ -10,6 +10,11 @@ const { app } = await import('./index')
 const client = treaty(app)
 
 describe('backend Elysia app', () => {
+  it('wiki.savePage: input that is not a page -> 422', async () => {
+    const { error } = await client.wiki.savePage.post({} as never)
+    expect(error?.status).toBe(422)
+  })
+
   it('about: happy path, no auth needed', async () => {
     const { data, error } = await client.about.get()
     expect(error).toBeNull()

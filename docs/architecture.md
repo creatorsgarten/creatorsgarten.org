@@ -95,7 +95,7 @@ graph TD
     UsersRouter --> GetProfilePicture[getProfilePictureUrl]
 
     App --> AuthRouter[auth]
-    AuthRouter --> GetAuthUser[getAuthenticatedUser]
+    AuthRouter --> GetAuthUser[getAuthenticatedUser, getUserInfo]
     AuthRouter --> LinkOAuth[linkGitHubAccount, linkGoogleAccount, etc.]
     AuthRouter --> MintIdToken[mintIdToken]
     AuthRouter --> ReserveUsername[reserveUsername]
@@ -123,6 +123,14 @@ graph TD
     App --> SignaturesRouter[signatures]
     SignaturesRouter --> CreateSignature[createSignature]
     SignaturesRouter --> VerifySignature[verifySignature]
+
+    App --> WikiRouter[wiki]
+    WikiRouter --> WikiEditor[getEditPermission, savePage]
+
+    App --> WikiAgentsRouter[wikiAgents]
+    WikiAgentsRouter --> ApproveAgents[getRequest, approveRequest, listAgents, cancelAgent]
+    WikiAgentsRouter --> AgentAccess[requestAccess, getKeyStatus]
+    WikiAgentsRouter --> AgentPages[getEditPermission, getPage, searchPages, savePage]
 
     App --> DeviceAuthRouter[deviceAuthorizations]
     DeviceAuthRouter --> SaveDeviceAuth[saveDeviceAuthorization]

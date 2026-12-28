@@ -1,4 +1,4 @@
-import { getContentsgarten } from '../getContentsgarten'
+import { contentsgarten } from '$constants/contentsgarten'
 import prettier from '@prettier/sync'
 import { updateWiki } from './updateWiki'
 import matter from 'gray-matter'
@@ -28,11 +28,8 @@ export async function updateFrontMatter(
   Astro: AstroGlobal
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // Get contentsgarten client
-    const wiki = getContentsgarten(Astro)
-
     // Get current page content
-    const wikiPage = await wiki.view.query({
+    const wikiPage = await contentsgarten().view.query({
       pageRef,
       withFile: true,
       revalidate: true,
@@ -47,7 +44,14 @@ export async function updateFrontMatter(
 
     // Parse current content with gray-matter
     const existingContent = wikiPage.file.content || ''
-    const parsedContent = matter(existingContent)
+    const parsedContent = matter(existingContent, {
+      engines: {
+        // gray-matter runs front matter that starts with `---js` as code.
+        javascript: () => {
+          throw new Error('JavaScript front matter is not supported')
+        },
+      },
+    })
 
     // Clone frontmatter data to avoid direct mutations
     const oldFrontmatter = JSON.parse(JSON.stringify({ ...parsedContent.data }))

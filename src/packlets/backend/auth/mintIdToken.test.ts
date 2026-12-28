@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken'
 import { describe, expect, it, vi } from 'vitest'
 
 import { usernameRequiredMessage } from '$constants/oauth'
@@ -68,6 +69,16 @@ describe('mintIdToken', () => {
     )
 
     expect(claims.username).toBe('alice')
+  })
+
+  it('never says that an app may edit the wiki', async () => {
+    const { idToken } = await mintIdToken(
+      baseUser,
+      'https://wiki.creatorsgarten.org',
+      undefined,
+      ['openid', 'wiki:edit']
+    )
+    expect(jwt.decode(idToken)).not.toHaveProperty('scope')
   })
 
   it('omits username when the scope is not requested', async () => {

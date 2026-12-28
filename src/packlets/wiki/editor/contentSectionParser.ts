@@ -35,6 +35,11 @@ export function parseContentSections(text: string): Section[] {
     })
     .filter(section => section.text !== '')
   
+  // An empty page still needs a section, or there is nothing to type in
+  if (bodySections.length === 0) {
+    bodySections.push({ id: 'body0', text: '', mode: 'rich' })
+  }
+
   output.push(...bodySections)
   
   return output

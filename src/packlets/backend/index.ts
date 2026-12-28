@@ -17,7 +17,7 @@ import { authenticateDiscord } from './auth/authenticateDiscord'
 import { authenticateEventpopUser } from './auth/authenticateEventpopUser'
 import { authenticateGitHub } from './auth/authenticateGitHub'
 import { authenticateGoogle } from './auth/authenticateGoogle'
-import { getAuthenticatedUser } from './auth/getAuthenticatedUser'
+import { getAuthenticatedUser, getUserInfo } from './auth/getAuthenticatedUser'
 
 import { authenticateDeviceAuthorizationSignature } from './auth/authenticateDeviceAuthorizationSignature'
 import { mintIdToken } from './auth/mintIdToken'
@@ -37,6 +37,31 @@ import { verifySignature } from './signatures/verifySignature'
 import { generateCloudinarySignature } from './uploads/generateCloudinarySignature'
 import { getProfilePictureUrl } from './users/getProfilePictureUrl'
 import { getPublicProfile, getPublicProfiles } from './users/getPublicProfile'
+import {
+  getEditPermission,
+  saveEditedPage,
+  saveEditedPageSchema,
+} from './wiki/editor'
+import { parseInput } from './wikiAgents/parseInput'
+import {
+  approvalMessage,
+  approveRequest,
+  cancelAgent,
+  getKeyStatus,
+  getRequest,
+  listAgents,
+  requestAccess,
+  requestAccessSchema,
+} from './wikiAgents/keys'
+import {
+  getEditPermission as getAgentEditPermission,
+  getPage,
+  getPageSchema,
+  savePage,
+  savePageSchema,
+  searchPages,
+  searchSchema,
+} from './wikiAgents/pages'
 import {
   checkJoinability,
   createInviteLink,
@@ -100,6 +125,11 @@ export const app = new Elysia()
 
   .get('/auth/getAuthenticatedUser', async ({ authToken }) =>
     nullable(await getAuthenticatedUser(authToken))
+  )
+
+  // For apps that use Authgarten, through /auth/userinfo
+  .get('/auth/getUserInfo', async ({ authToken }) =>
+    nullable(await getUserInfo(authToken))
   )
 
   .get(
@@ -392,6 +422,79 @@ export const app = new Elysia()
       }
       return joinWorkingGroup(body.inviteKey, user)
     }
+  )
+
+  .get('/wiki/getEditPermission', ({ authToken }) =>
+    getEditPermission(authToken)
+  )
+
+  .post(
+    '/wiki/savePage',
+    { body: saveEditedPageSchema },
+    ({ authToken, body }) => saveEditedPage(authToken, body)
+  )
+
+  // For the person whose agents they are
+  .get(
+    '/wikiAgents/getRequest',
+    { query: z.object({ code: z.string() }) },
+    async ({ authToken, query }) => {
+      const user = await getAuthenticatedUser(authToken)
+      const request = await getRequest(user, query.code)
+      const { signature } = generateSignature(
+        user!,
+        approvalMessage(query.code)
+      )
+      return { ...request, signature }
+    }
+  )
+
+  .post(
+    '/wikiAgents/approveRequest',
+    { body: z.object({ code: z.string(), signature: z.string() }) },
+    async ({ authToken, body }) => {
+      const user = await getAuthenticatedUser(authToken)
+      await approveRequest(user, body.code, body.signature)
+      return { approved: true }
+    }
+  )
+
+  .get('/wikiAgents/listAgents', async ({ authToken }) =>
+    listAgents(await getAuthenticatedUser(authToken))
+  )
+
+  .post(
+    '/wikiAgents/cancelAgent',
+    { body: z.object({ id: z.string() }) },
+    async ({ authToken, body }) => {
+      await cancelAgent(await getAuthenticatedUser(authToken), body.id)
+      return { cancelled: true }
+    }
+  )
+
+  // For the agents, through public/contentsgarten.py. Here, the token is the
+  // agent's key. In production, Elysia does not say what is wrong with invalid
+  // input, so these use `parseInput` to tell the agent.
+  .post('/wikiAgents/requestAccess', ({ body }) =>
+    requestAccess(parseInput(requestAccessSchema, body))
+  )
+
+  .get('/wikiAgents/getKeyStatus', ({ authToken }) => getKeyStatus(authToken))
+
+  .get('/wikiAgents/getEditPermission', ({ authToken }) =>
+    getAgentEditPermission(authToken)
+  )
+
+  .get('/wikiAgents/getPage', ({ query }) =>
+    getPage(parseInput(getPageSchema, query).pageRef)
+  )
+
+  .post('/wikiAgents/searchPages', ({ body }) =>
+    searchPages(parseInput(searchSchema, body))
+  )
+
+  .post('/wikiAgents/savePage', ({ authToken, body }) =>
+    savePage(authToken, parseInput(savePageSchema, body))
   )
 
 export type App = typeof app
