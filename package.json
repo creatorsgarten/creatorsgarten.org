@@ -22,7 +22,7 @@
     "@doist/typist": "17.1.2",
     "@dtinth/comparator": "1.0.0",
     "@elysia/eden": "2.0.0-rc.2",
-    "@fastify/middie": "9.4.0",
+    "@fastify/middie": "9.4.1",
     "@fastify/static": "11.0.0",
     "@lucide/astro": "^1.0.0",
     "@nanostores/logger": "1.1.0",
