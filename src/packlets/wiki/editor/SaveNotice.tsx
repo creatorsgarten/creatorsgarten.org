@@ -41,16 +41,18 @@ export function SaveNotice(props: SaveNoticeProps) {
           ? 'Nothing was saved, because someone else changed the same part of this page. Copy your text, then add your changes to the new version.'
           : `Unable to save: ${notice.message}. Your text is still here, so you can try again or copy it.`}
       </span>
-      <CopyButton label="Copy my text" getText={props.getText} />
-      {notice.status === 'conflict' && (
-        <button
-          type="button"
-          className="rounded-md border border-neutral-400 px-3 py-1"
-          onClick={props.onOpenLatest}
-        >
-          Open the new version
-        </button>
-      )}
+      <div className="flex gap-2">
+        <CopyButton label="Copy my text" getText={props.getText} />
+        {notice.status === 'conflict' && (
+          <button
+            type="button"
+            className="rounded-md border border-neutral-400 px-3 py-1"
+            onClick={props.onOpenLatest}
+          >
+            Open the new version
+          </button>
+        )}
+      </div>
     </div>
   )
 }

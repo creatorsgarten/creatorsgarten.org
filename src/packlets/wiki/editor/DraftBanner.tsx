@@ -26,24 +26,26 @@ export function DraftBanner({ draft, onRestore, onDiscard }: DraftBannerProps) {
         You have unsaved changes from {new Date(draft.savedAt).toLocaleString()}
         {messages[draft.status]}
       </span>
-      {draft.status === 'outdated' ? (
-        <CopyButton label="Copy draft" getText={() => draft.content} />
-      ) : (
+      <div className="flex gap-2">
+        {draft.status === 'outdated' ? (
+          <CopyButton label="Copy draft" getText={() => draft.content} />
+        ) : (
+          <button
+            type="button"
+            className="rounded-md bg-[#1c1916] px-3 py-1 text-white"
+            onClick={onRestore}
+          >
+            Restore
+          </button>
+        )}
         <button
           type="button"
-          className="rounded-md bg-[#1c1916] px-3 py-1 text-white"
-          onClick={onRestore}
+          className="rounded-md border border-neutral-400 px-3 py-1"
+          onClick={onDiscard}
         >
-          Restore
+          Discard
         </button>
-      )}
-      <button
-        type="button"
-        className="rounded-md border border-neutral-400 px-3 py-1"
-        onClick={onDiscard}
-      >
-        Discard
-      </button>
+      </div>
     </div>
   )
 }
