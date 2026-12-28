@@ -51,6 +51,18 @@ The site keeps a list of who is in the "creators" team, in the MongoDB collectio
 - **Someone left the team?** They can edit until the site gets a new list. To stop them at once, delete the document `creatorsgarten/creators` in `gitHubTeams`.
 - **Does it work?** The server log says `[creators-team] GitHub lists 12 people` for each new list, or what went wrong. For a paired agent, `/api/backend/wikiAgents/getEditPermission` says whether it could save. If the site cannot check the team, `problem` says why.
 
+## When Two People Edit the Same Page
+
+The editor saves in the background, through `/api/wiki/save`. When someone else has saved the page in the meantime, the answer has the latest version, and the editor merges both changes line by line (`src/packlets/wiki/editor/savePage.ts`).
+
+| Changes | What happens |
+| --- | --- |
+| In different places | The page is saved with both. The editor says so, and stays open. |
+| In the same place | Nothing is saved. Your text stays in the editor, with a button to copy it. |
+
+- **Unsaved changes** stay in the browser as a draft, with the version that they started from. The next visit offers them, and can merge them in the same way.
+- **Without JavaScript,** the form saves the page the old way. If the page is newer, it gives the text back.
+
 ## Content Types & Editor URLs
 
 ### Events
@@ -249,7 +261,7 @@ announcements:
 ### Saving Is Slow
 1. Open the browser's developer tools, go to the Network tab, and turn on "Preserve log"
 2. Save the page
-3. Select the `editor` request that answered with 302, and open its Timing tab. "Server Timing" lists each step. Steps can contain other steps
+3. Select the request to `/api/wiki/save`, and open its Timing tab. "Server Timing" lists each step. Steps can contain other steps
 4. For the first view after the save, look at the comment at the end of the page's source
 
 The server logs both too. Look for `[wiki-timings]`.

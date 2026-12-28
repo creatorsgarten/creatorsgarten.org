@@ -12,12 +12,13 @@ if (pageRef === undefined) {
   })
 }
 
+// Only for browsers that do not run the editor's scripts. With them, the editor
+// saves through `/api/wiki/save`.
 if (Astro.request.method === 'POST') {
   const data = await Astro.request.formData()
   const pageRef = data.get('pageRef')
   const revision = data.get('revision')
   const content = data.get('content')
-  const draft = data.get('draft')
   try {
     if (pageRef && content) {
       const { timings } = await updateWiki(
@@ -26,18 +27,6 @@ if (Astro.request.method === 'POST') {
         (typeof revision === 'string' && revision) || undefined,
         Astro
       )
-
-      // Tells the next visit to the editor that the browser can forget this
-      // draft. Only the editor of this page gets the cookie.
-      if (typeof draft === 'string' && /^[\w-]{1,64}$/.test(draft)) {
-        Astro.cookies.set('wiki-saved-draft', draft, {
-          path: Astro.url.pathname,
-          maxAge: 60 * 60 * 24 * 30,
-          httpOnly: true,
-          secure: import.meta.env.PROD,
-          sameSite: 'lax',
-        })
-      }
 
       const response = Astro.redirect(`/wiki/${pageRef}`)
       response.headers.set('Server-Timing', toServerTimingHeader(timings))

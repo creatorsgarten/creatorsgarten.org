@@ -29,10 +29,20 @@ function answerWarnings(page: Page, leave: boolean) {
 }
 
 /** Saves the page in another window. */
-async function changeAsSomeoneElse(page: Page, pageRef: string) {
+async function changeAsSomeoneElse(
+  page: Page,
+  pageRef: string,
+  text = 'Changed by someone else'
+) {
   const revision = await readRevision(page.request, pageRef)
-  await savePage(page.request, pageRef, 'Changed by someone else', revision)
+  await savePage(page.request, pageRef, text, revision)
 }
+
+const save = (page: Page) =>
+  page.getByRole('button', { name: 'Save changes' }).click()
+
+const readClipboard = (page: Page) =>
+  page.evaluate(() => navigator.clipboard.readText())
 
 test('Warns before leaving, then offers the draft until it is saved', async ({
   page,
@@ -55,7 +65,7 @@ test('Warns before leaving, then offers the draft until it is saved', async ({
   await page.getByRole('button', { name: 'Restore' }).click()
   await expect(textField(page)).toHaveValue('My long edit')
   await expect(banners(page)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Save changes' }).click()
+  await save(page)
   await expect(page).toHaveURL(new RegExp(`/wiki/${pageRef}$`))
   await expect(page.getByText('My long edit')).toBeVisible()
   expect(warnings.count).toBe(1)
@@ -98,28 +108,105 @@ test('Keeps the old draft when someone types without a decision', async ({
   await expect(textField(page)).toHaveValue('Third draft')
 })
 
-test('Keeps the draft when a save fails because of a newer change', async ({
+test('Saves nothing after a change in the same place, and keeps the text', async ({
   page,
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await signInAs(page.request, 'mali')
+  answerWarnings(page, true)
   const pageRef = newPageRef()
   await savePage(page.request, pageRef, 'Original', '')
   await openEditor(page, pageRef)
   await write(page, 'My long edit')
   await changeAsSomeoneElse(page, pageRef)
-  await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('Unable to save the wiki page')).toBeVisible()
+  await save(page)
+  const notice = page.getByRole('alert')
+  await expect(notice).toContainText('Nothing was saved')
+  await expect(textField(page)).toHaveValue('My long edit')
+  await notice.getByRole('button', { name: 'Copy my text' }).click()
+  await expect(notice.getByRole('button', { name: 'Copied' })).toBeVisible()
+  expect(await readClipboard(page)).toBe('My long edit')
 
-  await openEditor(page, pageRef)
-  await expect(banners(page)).toContainText('someone has saved this page')
+  // The new version comes with the draft, which can only be copied.
+  await notice.getByRole('button', { name: 'Open the new version' }).click()
   await expect(textField(page)).toHaveValue('Changed by someone else')
+  await expect(banners(page)).toContainText('changed the same part')
+  await expect(page.getByRole('button', { name: 'Restore' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Copy draft' }).click()
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    'My long edit'
+  expect(await readClipboard(page)).toBe('My long edit')
+})
+
+test('Adds the changes to those of someone else, and saves both', async ({
+  page,
+}) => {
+  await signInAs(page.request, 'mali')
+  const warnings = answerWarnings(page, true)
+  const pageRef = newPageRef()
+  await savePage(page.request, pageRef, 'First\n\nMiddle\n\nLast', '')
+  await openEditor(page, pageRef)
+  await textField(page).fill('First, by me\n\nMiddle\n\nLast')
+  // As a commit on GitHub, which the site does not know about yet
+  await page.request.post(`/__stubs/wiki-commit?pageRef=${pageRef}`, {
+    data: 'First\n\nMiddle\n\nLast, by someone else',
+  })
+  await save(page)
+  await expect(page.getByRole('status')).toContainText('both changes')
+  await expect(textField(page)).toHaveValue(
+    'First, by me\n\nMiddle\n\nLast, by someone else'
   )
+
+  // The next save starts from the version with both changes.
+  await textField(page).fill('First\n\nMiddle\n\nLast, by someone else')
+  await save(page)
+  await expect(page).toHaveURL(new RegExp(`/wiki/${pageRef}$`))
+  await expect(page.getByText('Last, by someone else')).toBeVisible()
+  await expect(page.getByText('First, by me')).toHaveCount(0)
+  await openEditor(page, pageRef)
+  await expect(banners(page)).toHaveCount(0)
+  expect(warnings.count).toBe(0)
+})
+
+test('Adds a draft to a version that someone else has saved since then', async ({
+  page,
+}) => {
+  await signInAs(page.request, 'mali')
+  answerWarnings(page, true)
+  const pageRef = newPageRef()
+  await savePage(page.request, pageRef, 'First\n\nMiddle\n\nLast', '')
+  await openEditor(page, pageRef)
+  await write(page, 'My first\n\nMiddle\n\nLast')
+  await page.reload()
+  await expect(banners(page)).toHaveCount(1)
+  await changeAsSomeoneElse(page, pageRef, 'First\n\nMiddle\n\nTheir last')
+  await page.reload()
+  await expect(banners(page)).toContainText('adds your changes')
+  await page.getByRole('button', { name: 'Restore' }).click()
+  await expect(textField(page)).toHaveValue('My first\n\nMiddle\n\nTheir last')
+  await save(page)
+  await expect(page).toHaveURL(new RegExp(`/wiki/${pageRef}$`))
+  await expect(page.getByText('Their last')).toBeVisible()
+})
+
+test('Keeps the text when the site does not answer', async ({ page }) => {
+  await signInAs(page.request, 'mali')
+  const pageRef = newPageRef()
+  await openEditor(page, pageRef)
+  await textField(page).fill('My long edit')
+  // The save works, but the answer gets lost.
+  await page.route('**/api/wiki/save', async route => {
+    await route.fetch()
+    await route.abort()
+  })
+  await save(page)
+  await expect(page.getByRole('alert')).toContainText('did not answer')
+  await expect(textField(page)).toHaveValue('My long edit')
+
+  await page.unroute('**/api/wiki/save')
+  await save(page)
+  await expect(page).toHaveURL(new RegExp(`/wiki/${pageRef}$`))
+  await expect(page.getByText('My long edit')).toBeVisible()
 })
 
 test('Warns before a link on the site leaves the editor', async ({ page }) => {

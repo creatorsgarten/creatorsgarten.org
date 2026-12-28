@@ -4,66 +4,55 @@ import {
   findDrafts,
   readDrafts,
   removeDraft,
-  sameContent,
   writeDraft,
   type EditorDraft,
 } from './editorDraft'
 
+const base = { content: 'one\ntwo\nthree', revision: 'rev1' }
+
 const draft = (over: Partial<EditorDraft> = {}): EditorDraft => ({
   id: 'draft1',
-  content: 'new text',
-  revision: 'rev1',
+  content: 'ONE\ntwo\nthree',
+  base,
   savedAt: 0,
   ...over,
 })
 
 describe('checkDraft', () => {
   it('drops a draft that matches the page', () => {
+    const content = 'ONE\r\ntwo\r\nthree'
+    expect(checkDraft(draft(), { content, revision: 'rev2' })).toBeUndefined()
+  })
+
+  it('restores a draft when the page has not changed', () => {
+    expect(checkDraft(draft(), base)).toMatchObject({
+      status: 'restore',
+      restored: 'ONE\ntwo\nthree',
+    })
+  })
+
+  it('restores a draft of a page that does not exist yet', () => {
     expect(
-      checkDraft(draft({ content: 'a\r\nb' }), {
-        content: 'a\nb',
-        revision: 'rev2',
-      })
-    ).toBe('drop')
+      checkDraft(draft({ base: { content: '' } }), { content: '' })
+    ).toMatchObject({ status: 'restore' })
   })
 
-  it('offers to restore a draft on the same revision', () => {
-    expect(checkDraft(draft(), { content: 'old', revision: 'rev1' })).toBe(
-      'restore'
-    )
-  })
-
-  it('offers to restore a draft of a page that does not exist yet', () => {
-    expect(checkDraft(draft({ revision: undefined }), { content: '' })).toBe(
-      'restore'
-    )
-  })
-
-  it('drops a saved draft, also when someone changed the page after', () => {
+  it('adds a draft to a change by someone else', () => {
     expect(
-      checkDraft(draft(), {
-        content: 'theirs',
-        revision: 'rev3',
-        savedDraftId: 'draft1',
-      })
-    ).toBe('drop')
+      checkDraft(draft(), { content: 'one\ntwo\nTHREE', revision: 'rev2' })
+    ).toMatchObject({ status: 'merge', restored: 'ONE\ntwo\nTHREE' })
   })
 
-  it('marks a draft as outdated when someone else saved', () => {
+  it('drops a draft that was saved before someone else changed the page', () => {
     expect(
-      checkDraft(draft(), {
-        content: 'theirs',
-        revision: 'rev2',
-        savedDraftId: 'an older draft',
-      })
-    ).toBe('outdated')
+      checkDraft(draft(), { content: 'ONE\ntwo\nTHREE', revision: 'rev3' })
+    ).toBeUndefined()
   })
-})
 
-describe('sameContent', () => {
-  it('ignores CRLF vs LF', () => {
-    expect(sameContent('a\r\nb', 'a\nb')).toBe(true)
-    expect(sameContent('a', 'b')).toBe(false)
+  it('does not replace a change in the same place', () => {
+    expect(
+      checkDraft(draft(), { content: '1\ntwo\nthree', revision: 'rev2' })
+    ).toMatchObject({ status: 'outdated', content: 'ONE\ntwo\nthree' })
   })
 })
 
@@ -97,25 +86,20 @@ describe('stored drafts', () => {
 
   it('offers the newest draft first, and forgets the ones to drop', () => {
     writeDraft('Page', draft({ savedAt: 1 }))
-    writeDraft('Page', draft({ id: 'saved', content: 'saved', savedAt: 2 }))
-    writeDraft('Page', draft({ id: 'theirs', revision: 'rev0', savedAt: 3 }))
-    writeDraft('Page', draft({ id: 'same', content: 'page', savedAt: 4 }))
-    const offered = findDrafts('Page', {
-      content: 'page',
-      revision: 'rev1',
-      savedDraftId: 'saved',
-    })
-    expect(offered.map(({ id, status }) => [id, status])).toEqual([
-      ['theirs', 'outdated'],
-      ['draft1', 'restore'],
-    ])
-    expect(readDrafts('Page').map(({ id }) => id)).toEqual(['draft1', 'theirs'])
+    writeDraft('Page', draft({ id: 'newer', savedAt: 3 }))
+    writeDraft('Page', draft({ id: 'same', content: base.content, savedAt: 4 }))
+    const offered = findDrafts('Page', base)
+    expect(offered.map(({ id }) => id)).toEqual(['newer', 'draft1'])
+    expect(readDrafts('Page').map(({ id }) => id)).toEqual(['draft1', 'newer'])
   })
 
   it('ignores what it cannot read', () => {
     stored.set('wiki-draft:Page', 'not JSON')
     expect(readDrafts('Page')).toEqual([])
     stored.set('wiki-draft:Page', '{"content":"no list"}')
+    expect(readDrafts('Page')).toEqual([])
+    // The first version of drafts did not have the page they are based on.
+    stored.set('wiki-draft:Page', '[{"id":"a","content":"b","revision":"c"}]')
     expect(readDrafts('Page')).toEqual([])
     writeDraft('Page', draft())
     expect(readDrafts('Page')).toEqual([draft()])

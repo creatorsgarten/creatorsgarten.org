@@ -46,7 +46,7 @@ Save a change behind the site's back, as a commit on GitHub does:
 curl --data '# Changed by someone else' 'http://localhost:5173/__stubs/wiki-commit?pageRef=Sandbox'
 ```
 
-If you save your own edit after this, it fails because the page is newer.
+If you save your own edit after this, the editor merges both changes. If they are in the same place, nothing is saved.
 
 ■ **Use the real wiki content**
 
