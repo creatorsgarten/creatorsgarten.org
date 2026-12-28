@@ -4,12 +4,11 @@ import { EditorSettings } from './editorSettings'
 import { EditorView } from './EditorView'
 import { EditorControls } from './EditorControls'
 import {
-  checkDraft,
-  clearDraft,
-  readDraft,
+  findDrafts,
+  removeDraft,
   sameContent,
   writeDraft,
-  type EditorDraft,
+  type OfferedDraft,
 } from './editorDraft'
 
 export interface EditorTextareaProps {
@@ -17,6 +16,8 @@ export interface EditorTextareaProps {
   defaultValue: string
   pageRef: string
   revision?: string | undefined
+  /** The draft that was in the form when this person last saved the page. */
+  savedDraftId?: string | undefined
 }
 
 export interface EditorInitData {
@@ -39,11 +40,15 @@ export function EditorTextarea(props: EditorTextareaProps) {
   // Bumped to remount the editor when content is replaced from outside
   // (restoring a draft), because the textareas are uncontrolled.
   const [editorKey, setEditorKey] = useState(0)
-  const [pendingDraft, setPendingDraft] = useState<{
-    draft: EditorDraft
-    status: 'restore' | 'outdated'
-  }>()
-  const [copied, setCopied] = useState(false)
+  /** Drafts from other visits, which wait for a decision. */
+  const [offeredDrafts, setOfferedDrafts] = useState<OfferedDraft[]>([])
+  const [copiedDraftId, setCopiedDraftId] = useState<string>()
+
+  // The draft of this visit. The form sends its ID along, so that the server
+  // can tell the next visit that it was saved.
+  const draftId = useRef('')
+  const draftIdInput = useRef<HTMLInputElement>(null)
+  const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const getContent = () =>
     ref.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
@@ -61,99 +66,114 @@ export function EditorTextarea(props: EditorTextareaProps) {
     setMounted(true)
   }, [])
 
-  // Look for an unsaved draft from an earlier visit.
-  useEffect(() => {
-    if (!props.editable) return
-    const draft = readDraft(props.pageRef)
-    const status = checkDraft(draft, {
+  /** Returns whether there is something to lose. */
+  const saveDraft = () => {
+    clearTimeout(draftTimer.current)
+    const content = getContent()
+    if (content == null || !draftId.current) return false
+    if (sameContent(content, props.defaultValue)) {
+      removeDraft(props.pageRef, draftId.current)
+      return false
+    }
+    writeDraft(props.pageRef, {
+      id: draftId.current,
+      content,
+      revision: props.revision,
+      savedAt: Date.now(),
+    })
+    return true
+  }
+
+  const offerDrafts = () => {
+    const drafts = findDrafts(props.pageRef, {
       content: props.defaultValue,
       revision: props.revision,
+      savedDraftId: props.savedDraftId,
     })
-    if (status === 'drop' || !draft) {
-      clearDraft(props.pageRef)
-    } else {
-      setPendingDraft({ draft, status })
-    }
-  }, [props.editable, props.pageRef, props.revision, props.defaultValue])
+    setOfferedDrafts(drafts.filter(({ id }) => id !== draftId.current))
+  }
+
+  useEffect(() => {
+    if (!props.editable) return
+    draftId.current = crypto.randomUUID()
+    offerDrafts()
+  }, [])
 
   // Keep a local draft while typing, and warn before leaving with unsaved changes.
   useEffect(() => {
     const container = ref.current
     if (!container || !props.editable) return
     const form = container.closest('form')
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let submitting = false
-
-    const saveDraft = (submitted = false) => {
-      const content = getContent()
-      if (content == null) return
-      if (sameContent(content, props.defaultValue)) {
-        clearDraft(props.pageRef)
-        return
-      }
-      writeDraft(props.pageRef, {
-        content,
-        revision: props.revision,
-        savedAt: Date.now(),
-        submitted,
-      })
-    }
+    let submitted = false
 
     const onInput = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => saveDraft(), DRAFT_SAVE_DELAY_MS)
+      if (submitted) {
+        // Still here after a save, for example through the Back button. The
+        // next visit drops the saved draft, so this has to be another one.
+        submitted = false
+        removeDraft(props.pageRef, draftId.current)
+        draftId.current = crypto.randomUUID()
+      }
+      clearTimeout(draftTimer.current)
+      draftTimer.current = setTimeout(saveDraft, DRAFT_SAVE_DELAY_MS)
     }
 
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (submitting) return
-      clearTimeout(timer)
-      saveDraft()
-      const content = getContent()
-      if (content != null && !sameContent(content, props.defaultValue)) {
-        e.preventDefault()
-        // Older browsers need returnValue set to show the prompt.
-        e.returnValue = ''
-      }
+      if (submitted || !saveDraft()) return
+      e.preventDefault()
+      // Older browsers need returnValue set to show the prompt.
+      e.returnValue = ''
     }
 
-    // Keep the draft (marked as submitted) until the save is confirmed:
-    // if saving fails, the next visit can still restore it.
+    // Astro's router replaces the page without `beforeunload`. Let the browser
+    // load the next page instead, so that it asks. The router has already
+    // changed the address for the Back button, so there only keep the draft.
+    const onRouterLeave = (e: Event) => {
+      if (submitted || !saveDraft()) return
+      const { navigationType } = e as Event & { navigationType?: string }
+      if (navigationType !== 'traverse') e.preventDefault()
+    }
+
+    // Keep the draft: if saving fails, the next visit can still offer it.
     const onSubmit = () => {
-      submitting = true
-      clearTimeout(timer)
-      saveDraft(true)
+      saveDraft()
+      draftIdInput.current!.value = draftId.current
+      submitted = true
     }
 
     container.addEventListener('input', onInput)
     window.addEventListener('beforeunload', onBeforeUnload)
+    document.addEventListener('astro:before-preparation', onRouterLeave)
     form?.addEventListener('submit', onSubmit)
     return () => {
-      clearTimeout(timer)
+      clearTimeout(draftTimer.current)
       container.removeEventListener('input', onInput)
       window.removeEventListener('beforeunload', onBeforeUnload)
+      document.removeEventListener('astro:before-preparation', onRouterLeave)
       form?.removeEventListener('submit', onSubmit)
     }
-  }, [props.editable, props.pageRef, props.revision, props.defaultValue])
+  }, [])
 
-  const restoreDraft = () => {
-    if (!pendingDraft) return
-    setInitData(data => ({ ...data, defaultValue: pendingDraft.draft.content }))
+  const restoreDraft = (draft: OfferedDraft) => {
+    // What was typed in the meantime becomes a draft to choose from.
+    saveDraft()
+    draftId.current = draft.id
+    setInitData(data => ({ ...data, defaultValue: draft.content }))
     setEditorKey(key => key + 1)
-    setPendingDraft(undefined)
+    offerDrafts()
   }
 
-  const discardDraft = () => {
-    clearDraft(props.pageRef)
-    setPendingDraft(undefined)
+  const discardDraft = (draft: OfferedDraft) => {
+    removeDraft(props.pageRef, draft.id)
+    setOfferedDrafts(drafts => drafts.filter(({ id }) => id !== draft.id))
   }
 
-  const copyDraft = async () => {
-    if (!pendingDraft) return
+  const copyDraft = async (draft: OfferedDraft) => {
     try {
-      await navigator.clipboard.writeText(pendingDraft.draft.content)
-      setCopied(true)
+      await navigator.clipboard.writeText(draft.content)
+      setCopiedDraftId(draft.id)
     } catch {
-      setCopied(false)
+      setCopiedDraftId(undefined)
     }
   }
 
@@ -166,18 +186,23 @@ export function EditorTextarea(props: EditorTextareaProps) {
 
   return (
     <>
-      {pendingDraft && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-sm">
+      <input type="hidden" name="draft" ref={draftIdInput} />
+      {offeredDrafts.map(draft => (
+        <div
+          key={draft.id}
+          data-wiki-draft
+          className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-sm"
+        >
           <span className="mr-auto">
-            {pendingDraft.status === 'restore'
-              ? `You have unsaved changes from ${formatTime(pendingDraft.draft.savedAt)}.`
-              : `You have unsaved changes from ${formatTime(pendingDraft.draft.savedAt)}, but someone has saved this page since then. Copy your draft and merge it by hand.`}
+            {draft.status === 'restore'
+              ? `You have unsaved changes from ${formatTime(draft.savedAt)}.`
+              : `You have unsaved changes from ${formatTime(draft.savedAt)}, but someone has saved this page since then. Copy your draft and merge it by hand.`}
           </span>
-          {pendingDraft.status === 'restore' ? (
+          {draft.status === 'restore' ? (
             <button
               type="button"
               className="rounded-md bg-[#1c1916] px-3 py-1 text-white"
-              onClick={restoreDraft}
+              onClick={() => restoreDraft(draft)}
             >
               Restore
             </button>
@@ -185,20 +210,20 @@ export function EditorTextarea(props: EditorTextareaProps) {
             <button
               type="button"
               className="rounded-md bg-[#1c1916] px-3 py-1 text-white"
-              onClick={copyDraft}
+              onClick={() => copyDraft(draft)}
             >
-              {copied ? 'Copied' : 'Copy draft'}
+              {copiedDraftId === draft.id ? 'Copied' : 'Copy draft'}
             </button>
           )}
           <button
             type="button"
             className="rounded-md border border-neutral-400 px-3 py-1"
-            onClick={discardDraft}
+            onClick={() => discardDraft(draft)}
           >
             Discard
           </button>
         </div>
-      )}
+      ))}
 
       <EditorControls
         mounted={mounted}
