@@ -56,3 +56,25 @@ test('saving over a newer change fails and gives the text back', async ({
   expect(text).toContain('The page has changed since you read it')
   expect(text).toContain('My long edit')
 })
+
+test('a save tells the next visit which draft it can forget', async ({
+  request,
+}) => {
+  await signInAs(request, 'mali')
+  const pageRef = newPageRef()
+  const save = (content: string, draft: string, revision = '') =>
+    request.post(`/wiki/${pageRef}/editor`, {
+      form: { pageRef, content, revision, draft },
+      maxRedirects: 0,
+    })
+  const openEditor = async (pageRef: string) =>
+    (await request.get(`/wiki/${pageRef}/editor`)).text()
+
+  expect((await save('Saved', 'draft-one')).status()).toBe(302)
+  expect(await openEditor(pageRef)).toContain('draft-one')
+  expect(await openEditor(newPageRef())).not.toContain('draft-one')
+
+  // The page exists now, so a save without a revision fails.
+  expect((await save('Refused', 'draft-two')).status()).toBe(500)
+  expect(await openEditor(pageRef)).not.toContain('draft-two')
+})
