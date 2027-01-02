@@ -24,11 +24,8 @@ export interface Props {
     <a
       target="_blank"
       rel="noopener noreferrer"
-      href={`https://www.facebook.com/dialog/share?${new URLSearchParams({
-        app_id: '2314627122104275',
-        href: Astro.url.toString(),
-        feature: 'share',
-        display: 'popup',
+      href={`https://www.facebook.com/sharer/sharer.php?${new URLSearchParams({
+        u: Astro.url.toString(),
       }).toString()}`}
       aria-label="Share to Facebook"
     >
