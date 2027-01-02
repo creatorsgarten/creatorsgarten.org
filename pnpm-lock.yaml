@@ -216,7 +216,7 @@ importers:
         version: 11.0.0
       '@lucide/astro':
         specifier: ^1.0.0
-        version: 1.96.0(astro@7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+        version: 1.97.0(astro@7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@nanostores/logger':
         specifier: 1.1.0
         version: 1.1.0(nanostores@1.5.5)
@@ -1373,8 +1373,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@lucide/astro@1.96.0':
-    resolution: {integrity: sha512-mY9kn0rCleaZFQgTI0PAY2oN4KqVHrDbFjCxP0GvxipcU8y5EE/5XJrUm/M+EDoiShCgJpkJxWPpFWfY0EjH3A==}
+  '@lucide/astro@1.97.0':
+    resolution: {integrity: sha512-bcMizaXJoQsyaU7pfKy0ywpxRTSanvzO5g6tUChUNdjqFA5rQf9G0nsVXLwbx04mqHPSLKzD3tTONmE8AWnJkg==}
     peerDependencies:
       astro: ^4 || ^5 || ^6 || ^7
 
@@ -5998,7 +5998,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lucide/astro@1.96.0(astro@7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
+  '@lucide/astro@1.97.0(astro@7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       astro: 7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
 
